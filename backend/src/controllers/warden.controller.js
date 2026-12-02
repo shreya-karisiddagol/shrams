@@ -272,8 +272,14 @@ exports.reviewApplication = async (req, res, next) => {
       return sendError(res, "Status must be 'approved', 'rejected', or 'waitlisted'.", 400);
     }
 
+    const hostel = await getWardenHostel(req.user.id);
+    if (!hostel) return sendError(res, 'No hostel assigned.', 404);
+
     const application = await ApplicationModel.findById(id);
     if (!application) return sendError(res, 'Application not found.', 404);
+    if (application.preferred_hostel_id !== hostel.id) {
+      return sendError(res, 'Access denied. This application is not for your hostel.', 403);
+    }
     if (application.status !== 'pending') {
       return sendError(res, `Application has already been reviewed (status: ${application.status}).`, 400);
     }
@@ -528,6 +534,8 @@ exports.createAllocation = async (req, res, next) => {
         return sendError(res, `Bed is not available (current status: ${bed.status}).`, 400);
       }
 
+      await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [student_id]);
+
       // Check student doesn't already have an active allocation
       const existingAlloc = await client.query(
         `SELECT id FROM allocations WHERE student_id = $1 AND status = 'active'`,
@@ -611,6 +619,15 @@ exports.autoAllocate = async (req, res, next) => {
       await client.query('BEGIN');
 
       for (const app of applications) {
+        await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [app.student_id]);
+        const activeCheck = await client.query(
+          `SELECT id FROM allocations WHERE student_id = $1 AND status = 'active'`,
+          [app.student_id]
+        );
+        if (activeCheck.rows.length > 0) {
+          failed.push({ application_id: app.id, student_id: app.student_id, reason: 'Student already has an active allocation.' });
+          continue;
+        }
         // Find an available bed matching preferences (preferred_room_type, preferred_block_id)
         let bedQuery = `
           SELECT bd.id AS bed_id, bd.room_id, r.block_id, b.hostel_id, r.room_number, r.room_type, bd.bed_number
@@ -650,7 +667,7 @@ exports.autoAllocate = async (req, res, next) => {
              (student_id, hostel_id, block_id, room_id, bed_id, allocated_by, status)
            VALUES ($1, $2, $3, $4, $5, $6, 'active')
            RETURNING *`,
-          [app.student_id, hostel.id, bed.block_id, bed.bed_id, bed.bed_id, req.user.id]
+          [app.student_id, hostel.id, bed.block_id, bed.room_id, bed.bed_id, req.user.id]
         );
 
         // Mark bed occupied
@@ -745,6 +762,11 @@ exports.reallocateStudent = async (req, res, next) => {
       }
 
       const newBed = newBedResult.rows[0];
+
+      if (newBed.hostel_id !== hostel.id) {
+        await client.query('ROLLBACK');
+        return sendError(res, 'New bed does not belong to your hostel.', 403);
+      }
 
       if (newBed.status !== 'available') {
         await client.query('ROLLBACK');
@@ -860,32 +882,110 @@ exports.reviewRoomChangeRequest = async (req, res, next) => {
       return sendError(res, "Status must be 'approved' or 'rejected'.", 400);
     }
 
-    const reqResult = await pool.query(`SELECT * FROM room_change_requests WHERE id = $1`, [id]);
-    if (reqResult.rows.length === 0) return sendError(res, 'Request not found.', 404);
-    const changeReq = reqResult.rows[0];
-
-    if (changeReq.status !== 'pending') {
-      return sendError(res, 'Request has already been reviewed.', 400);
+    const hostel = await getWardenHostel(req.user.id);
+    if (!hostel) return sendError(res, 'No hostel assigned.', 404);
+    if (status === 'approved' && (!new_bed_id || !isValidUUID(new_bed_id))) {
+      return sendError(res, 'A valid new_bed_id is required to approve a room change.', 400);
     }
 
-    // If approved and new_bed_id provided, perform reallocation
-    if (status === 'approved' && new_bed_id) {
-      if (!isValidUUID(new_bed_id)) return sendError(res, 'Invalid bed ID.', 400);
-      // Reuse the reallocate logic by calling it directly (inline)
-      req.params.id = changeReq.current_allocation_id;
-      req.body.new_bed_id = new_bed_id;
-      // We'll call pool directly here for simplicity
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const reqResult = await client.query(
+        `SELECT rcr.*
+         FROM room_change_requests rcr
+         JOIN allocations a ON a.id = rcr.current_allocation_id
+         JOIN rooms r ON r.id = a.room_id
+         JOIN blocks b ON b.id = r.block_id
+         WHERE rcr.id = $1 AND b.hostel_id = $2
+         FOR UPDATE OF rcr`,
+        [id, hostel.id]
+      );
+      if (reqResult.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return sendError(res, 'Request not found for your hostel.', 404);
+      }
+      const changeReq = reqResult.rows[0];
+      if (changeReq.status !== 'pending') {
+        await client.query('ROLLBACK');
+        return sendError(res, 'Request has already been reviewed.', 400);
+      }
+
+      if (status === 'approved') {
+        const allocResult = await client.query(
+          `SELECT * FROM allocations WHERE id = $1 AND status = 'active' FOR UPDATE`,
+          [changeReq.current_allocation_id]
+        );
+        if (allocResult.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return sendError(res, 'Active allocation not found.', 404);
+        }
+        const oldAlloc = allocResult.rows[0];
+
+        const bedResult = await client.query(
+          `SELECT bd.*, r.room_number, r.block_id, b.hostel_id
+           FROM beds bd
+           JOIN rooms r ON r.id = bd.room_id
+           JOIN blocks b ON b.id = r.block_id
+           WHERE bd.id = $1 FOR UPDATE`,
+          [new_bed_id]
+        );
+        if (bedResult.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return sendError(res, 'New bed not found.', 404);
+        }
+        const newBed = bedResult.rows[0];
+        if (newBed.hostel_id !== hostel.id) {
+          await client.query('ROLLBACK');
+          return sendError(res, 'New bed does not belong to your hostel.', 403);
+        }
+        if (newBed.status !== 'available') {
+          await client.query('ROLLBACK');
+          return sendError(res, 'New bed is not available.', 400);
+        }
+
+        await client.query(`UPDATE beds SET status = 'available' WHERE id = $1`, [oldAlloc.bed_id]);
+        await client.query(`UPDATE beds SET status = 'occupied' WHERE id = $1`, [new_bed_id]);
+        await client.query(
+          `UPDATE allocations SET bed_id=$1, room_id=$2, block_id=$3, allocated_by=$4 WHERE id=$5`,
+          [new_bed_id, newBed.room_id, newBed.block_id, req.user.id, oldAlloc.id]
+        );
+        await client.query(`
+          UPDATE rooms SET status =
+            CASE
+              WHEN (SELECT COUNT(*) FROM beds WHERE room_id = $1 AND status = 'available') = capacity THEN 'available'
+              WHEN (SELECT COUNT(*) FROM beds WHERE room_id = $1 AND status = 'available') = 0 THEN 'fully_occupied'
+              ELSE 'partially_occupied'
+            END
+          WHERE id = $1`,
+          [oldAlloc.room_id]
+        );
+        await client.query(`
+          UPDATE rooms SET status =
+            CASE
+              WHEN (SELECT COUNT(*) FROM beds WHERE room_id = $1 AND status = 'available') = 0 THEN 'fully_occupied'
+              ELSE 'partially_occupied'
+            END
+          WHERE id = $1`,
+          [newBed.room_id]
+        );
+      }
+
+      const updated = await client.query(
+        `UPDATE room_change_requests
+         SET status = $1, reviewed_by = $2, review_notes = $3, reviewed_at = NOW()
+         WHERE id = $4 RETURNING *`,
+        [status, req.user.id, review_notes || null, id]
+      );
+      await client.query('COMMIT');
+      await notify.roomChangeReviewed(changeReq.student_id, id, status === 'approved');
+      sendSuccess(res, updated.rows[0], `Room change request ${status}`);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
     }
-
-    const updated = await pool.query(
-      `UPDATE room_change_requests
-       SET status = $1, reviewed_by = $2, review_notes = $3, reviewed_at = NOW()
-       WHERE id = $4 RETURNING *`,
-      [status, req.user.id, review_notes || null, id]
-    );
-
-    await notify.roomChangeReviewed(changeReq.student_id, id, status === 'approved');
-    sendSuccess(res, updated.rows[0], `Room change request ${status}`);
   } catch (error) {
     next(error);
   }
@@ -948,7 +1048,14 @@ exports.reviewVacatingRequest = async (req, res, next) => {
       return sendError(res, "Status must be 'approved' or 'rejected'.", 400);
     }
 
-    const reqResult = await pool.query(`SELECT * FROM vacating_requests WHERE id = $1`, [id]);
+    const hostel = await getWardenHostel(req.user.id);
+    if (!hostel) return sendError(res, 'No hostel assigned.', 404);
+    const reqResult = await pool.query(
+      `SELECT vr.* FROM vacating_requests vr
+       JOIN allocations a ON a.id = vr.allocation_id
+       WHERE vr.id = $1 AND a.hostel_id = $2`,
+      [id, hostel.id]
+    );
     if (reqResult.rows.length === 0) return sendError(res, 'Request not found.', 404);
     const vacReq = reqResult.rows[0];
     if (vacReq.status !== 'pending') return sendError(res, 'Already reviewed.', 400);
@@ -963,8 +1070,15 @@ exports.reviewVacatingRequest = async (req, res, next) => {
       );
 
       if (status === 'approved') {
-        // Get allocation details
-        const allocResult = await client.query(`SELECT * FROM allocations WHERE id = $1`, [vacReq.allocation_id]);
+        // Lock allocation and allocation bed/room details
+        const allocResult = await client.query(
+          `SELECT * FROM allocations WHERE id = $1 AND status = 'active' FOR UPDATE`,
+          [vacReq.allocation_id]
+        );
+        if (allocResult.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return sendError(res, 'Active allocation not found.', 404);
+        }
         const alloc = allocResult.rows[0];
 
         // Mark allocation as vacated
@@ -1054,15 +1168,88 @@ exports.reviewTransferRequest = async (req, res, next) => {
       return sendError(res, "Status must be 'approved' or 'rejected'.", 400);
     }
 
-    const reqResult = await pool.query(`SELECT * FROM transfer_requests WHERE id = $1`, [id]);
+    const hostel = await getWardenHostel(req.user.id);
+    if (!hostel) return sendError(res, 'No hostel assigned.', 404);
+    const reqResult = await pool.query(
+      `SELECT tr.* FROM transfer_requests tr
+       JOIN allocations a ON a.id = tr.current_allocation_id
+       WHERE tr.id = $1 AND a.hostel_id = $2`,
+      [id, hostel.id]
+    );
     if (reqResult.rows.length === 0) return sendError(res, 'Request not found.', 404);
     const transReq = reqResult.rows[0];
     if (transReq.status !== 'pending') return sendError(res, 'Already reviewed.', 400);
 
-    await pool.query(
-      `UPDATE transfer_requests SET status=$1, reviewed_by=$2, review_notes=$3, reviewed_at=NOW() WHERE id=$4`,
-      [status, req.user.id, review_notes || null, id]
-    );
+    if (status === 'approved') {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [transReq.student_id]);
+
+        const oldAllocResult = await client.query(
+          `SELECT * FROM allocations WHERE id = $1 AND status = 'active' FOR UPDATE`,
+          [transReq.current_allocation_id]
+        );
+        if (oldAllocResult.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return sendError(res, 'Active allocation not found.', 404);
+        }
+        const oldAlloc = oldAllocResult.rows[0];
+
+        const bedResult = await client.query(`
+          SELECT bd.id AS bed_id, bd.room_id, r.block_id, r.room_number
+          FROM beds bd
+          JOIN rooms r ON r.id = bd.room_id
+          JOIN blocks b ON b.id = r.block_id
+          WHERE b.hostel_id = $1 AND bd.status = 'available'
+          ORDER BY b.block_name, r.room_number, bd.bed_number
+          LIMIT 1
+          FOR UPDATE OF bd SKIP LOCKED
+        `, [transReq.preferred_hostel_id]);
+        if (bedResult.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return sendError(res, 'No available bed in the preferred hostel.', 409);
+        }
+        const newBed = bedResult.rows[0];
+
+        await client.query(`UPDATE beds SET status='available' WHERE id=$1`, [oldAlloc.bed_id]);
+        await client.query(`UPDATE beds SET status='occupied' WHERE id=$1`, [newBed.bed_id]);
+        await client.query(`UPDATE allocations SET status='transferred', check_out_date=NOW() WHERE id=$1`, [oldAlloc.id]);
+        await client.query(`
+          INSERT INTO allocations
+            (student_id, hostel_id, block_id, room_id, bed_id, allocated_by, allocation_date, check_in_date, status)
+          VALUES ($1,$2,$3,$4,$5,$6,CURRENT_DATE,CURRENT_DATE,'active')
+        `, [transReq.student_id, transReq.preferred_hostel_id, newBed.block_id, newBed.room_id, newBed.bed_id, req.user.id]);
+
+        for (const roomId of new Set([oldAlloc.room_id, newBed.room_id])) {
+          await client.query(`
+            UPDATE rooms SET status =
+              CASE
+                WHEN (SELECT COUNT(*) FROM beds WHERE room_id = $1 AND status = 'available') = capacity THEN 'available'
+                WHEN (SELECT COUNT(*) FROM beds WHERE room_id = $1 AND status = 'available') = 0 THEN 'fully_occupied'
+                ELSE 'partially_occupied'
+              END
+            WHERE id = $1
+          `, [roomId]);
+        }
+
+        await client.query(`
+          UPDATE transfer_requests SET status=$1, reviewed_by=$2, review_notes=$3, reviewed_at=NOW()
+          WHERE id=$4
+        `, [status, req.user.id, review_notes || null, id]);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    } else {
+      await pool.query(
+        `UPDATE transfer_requests SET status=$1, reviewed_by=$2, review_notes=$3, reviewed_at=NOW() WHERE id=$4`,
+        [status, req.user.id, review_notes || null, id]
+      );
+    }
 
     await notify.transferReviewed(transReq.student_id, id, status === 'approved');
     sendSuccess(res, null, `Transfer request ${status} successfully`);

@@ -39,16 +39,20 @@ exports.getProfile = async (req, res, next) => {
 exports.updateProfile = async (req, res, next) => {
   try {
     const {
-      full_name, department, semester, gender, date_of_birth,
+      full_name, phone, department, semester, gender, date_of_birth,
       address, parent_name, parent_phone, parent_email,
       emergency_contact, blood_group,
     } = req.body;
 
     // Update user full_name if provided
-    if (full_name) {
+    if (full_name || phone) {
       await pool.query(
-        'UPDATE users SET full_name = $1, updated_at = NOW() WHERE id = $2',
-        [full_name, req.user.id]
+        `UPDATE users
+         SET full_name = COALESCE($1, full_name),
+             phone = COALESCE($2, phone),
+             updated_at = NOW()
+         WHERE id = $3`,
+        [full_name || null, phone || null, req.user.id]
       );
     }
 
@@ -185,6 +189,21 @@ exports.createApplication = async (req, res, next) => {
 
     if (!preferred_hostel_id) return sendError(res, 'Preferred hostel is required.', 400);
     if (!isValidUUID(preferred_hostel_id)) return sendError(res, 'Invalid hostel ID.', 400);
+
+    const hostelCheck = await pool.query(
+      'SELECT id FROM hostels WHERE id = $1 AND is_active = true',
+      [preferred_hostel_id]
+    );
+    if (hostelCheck.rows.length === 0) return sendError(res, 'Preferred hostel is invalid or inactive.', 400);
+
+    if (preferred_block_id) {
+      if (!isValidUUID(preferred_block_id)) return sendError(res, 'Invalid preferred block ID.', 400);
+      const blockCheck = await pool.query(
+        'SELECT id FROM blocks WHERE id = $1 AND hostel_id = $2 AND is_active = true',
+        [preferred_block_id, preferred_hostel_id]
+      );
+      if (blockCheck.rows.length === 0) return sendError(res, 'Preferred block does not belong to the selected hostel.', 400);
+    }
 
     // Check if student already has a pending/approved application
     const existing = await pool.query(
@@ -428,6 +447,9 @@ exports.createComplaint = async (req, res, next) => {
     const { category, title, description, priority } = req.body;
 
     if (!category || !title) return sendError(res, 'Category and title are required.', 400);
+    if (priority && !['low', 'medium', 'high', 'critical'].includes(priority)) {
+      return sendError(res, 'Invalid complaint priority.', 400);
+    }
 
     // Get student's current allocation to find room
     const allocation = await AllocationModel.findActiveByStudentId(req.user.id);

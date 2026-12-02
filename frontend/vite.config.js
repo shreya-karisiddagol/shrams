@@ -27,6 +27,10 @@ export default defineConfig({
       '/api': {
         target: `http://localhost:${BACKEND_PORT}`,
         changeOrigin: true,
+      },
+      '/uploads': {
+        target: `http://localhost:${BACKEND_PORT}`,
+        changeOrigin: true,
       }
     }
   },

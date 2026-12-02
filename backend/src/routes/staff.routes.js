@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authMiddleware, requireRole } = require('../middleware/auth');
 const staffController = require('../controllers/staff.controller');
+const { uploadRepairEvidence } = require('../middleware/upload');
 
 const authController = require('../controllers/auth.controller');
 
@@ -21,5 +22,6 @@ router.get('/tasks/history', staffController.getTaskHistory);
 router.get('/tasks/:id', staffController.getTaskDetail);
 router.patch('/tasks/:id/status', staffController.updateTaskStatus);
 router.post('/tasks/:id/notes', staffController.addWorkNote);
+router.post('/tasks/:id/evidence', staffController.verifyTaskAssignment, uploadRepairEvidence, staffController.uploadRepairEvidence);
 
 module.exports = router;

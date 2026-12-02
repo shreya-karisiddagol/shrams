@@ -42,12 +42,20 @@ const createStorage = (destination) =>
  * File filter: allow only images
  */
 const imageFilter = (req, file, cb) => {
-  const allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-
-  if (allowedMimeTypes.includes(file.mimetype)) {
+  const allowedTypes = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+  };
+  const extension = path.extname(file.originalname).toLowerCase();
+  if (allowedTypes[extension] === file.mimetype) {
     cb(null, true);
   } else {
-    cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'Only image files are allowed (jpeg, jpg, png, gif, webp)'), false);
+    const error = new Error('Only matching JPEG, PNG, GIF, or WebP image files are allowed.');
+    error.statusCode = 400;
+    cb(error, false);
   }
 };
 
@@ -74,6 +82,15 @@ const uploadProfilePhoto = multer({
     files: 1,
   },
 }).single('profile_photo');
+
+const uploadRepairEvidence = multer({
+  storage: createStorage('evidence'),
+  fileFilter: imageFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 5,
+  },
+}).array('evidence_images', 5);
 
 /**
  * Wrapper to handle Multer errors gracefully and pass to Express error handler
@@ -103,4 +120,5 @@ const handleUpload = (uploadFn) => (req, res, next) => {
 module.exports = {
   uploadComplaintImages: handleUpload(uploadComplaintImages),
   uploadProfilePhoto: handleUpload(uploadProfilePhoto),
+  uploadRepairEvidence: handleUpload(uploadRepairEvidence),
 };

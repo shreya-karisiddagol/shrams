@@ -120,11 +120,45 @@ export const staffService = {
   getTasks: (params) => api.get('/staff/tasks', { params }),
   getTask: (id) => api.get(`/staff/tasks/${id}`),
   updateStatus: (id, data) => api.patch(`/staff/tasks/${id}/status`, data),
+  uploadEvidence: (id, formData) => api.post(`/staff/tasks/${id}/evidence`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }),
   addNote: (id, data) => api.post(`/staff/tasks/${id}/notes`, data),
   getHistory: (params) => api.get('/staff/tasks/history', { params }),
 }
 
 export const maintenanceService = staffService
+
+export const adminService = {
+  getDashboard: () => api.get('/admin/dashboard'),
+  getUsers: (params) => api.get('/admin/users', { params }),
+  updateUser: (id, data) => api.patch(`/admin/users/${id}`, data),
+  getStaff: (params) => api.get('/admin/staff', { params }),
+  createStaff: (data) => api.post('/admin/staff', data),
+  getHostels: () => api.get('/admin/hostels'),
+  createHostel: (data) => api.post('/admin/hostels', data),
+  updateHostel: (id, data) => api.put(`/admin/hostels/${id}`, data),
+  getBlocks: (hostelId) => api.get(`/admin/hostels/${hostelId}/blocks`),
+  createBlock: (data) => api.post('/admin/blocks', data),
+  updateBlock: (id, data) => api.put(`/admin/blocks/${id}`, data),
+  getRooms: (params) => api.get('/admin/rooms', { params }),
+  createRoom: (data) => api.post('/admin/rooms', data),
+  updateRoom: (id, data) => api.put(`/admin/rooms/${id}`, data),
+  updateBed: (id, data) => api.put(`/admin/beds/${id}`, data),
+  getApplications: (params) => api.get('/admin/applications', { params }),
+  getComplaints: (params) => api.get('/admin/complaints', { params }),
+  getOccupancyReport: () => api.get('/admin/reports/occupancy'),
+}
+
+export const superAdminService = {
+  getDashboard: () => api.get('/super-admin/dashboard'),
+  getAdmins: () => api.get('/super-admin/admins'),
+  createAdmin: (data) => api.post('/super-admin/admins', data),
+  updateAdmin: (id, data) => api.put(`/super-admin/admins/${id}`, data),
+  getHostels: () => api.get('/super-admin/hostels'),
+  getSettings: () => api.get('/super-admin/settings'),
+  updateSettings: (settings) => api.put('/super-admin/settings', { settings }),
+}
 
 export default api
 

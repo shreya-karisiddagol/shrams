@@ -70,7 +70,7 @@ export default function WardenRequestsPage() {
   useEffect(() => {
     if (activeTab === 'room-change') {
       wardenService.getRooms({ status: 'available' })
-        .then(res => setAvailableRooms(res.data?.data?.rooms || res.data?.data || []))
+        .then(res => setAvailableRooms(res.data?.data?.rooms || res.data?.data?.data || res.data?.data || []))
         .catch(() => {})
     }
   }, [activeTab])
@@ -84,6 +84,9 @@ export default function WardenRequestsPage() {
     if (!reviewForm.status) return
     if (reviewForm.status === 'rejected' && !reviewForm.review_notes.trim()) {
       return toast.error('Please provide a reason for rejection')
+    }
+    if (activeTab === 'room-change' && reviewForm.status === 'approved' && !reviewForm.new_bed_id) {
+      return toast.error('Please select a new bed')
     }
     setSubmitting(true)
     try {
@@ -348,6 +351,26 @@ export default function WardenRequestsPage() {
                     onChange={e => setReviewForm(f => ({ ...f, review_notes: e.target.value }))}
                   />
                 </div>
+
+                {activeTab === 'room-change' && reviewForm.status === 'approved' && (
+                  <div>
+                    <label className="label">New Bed <span className="text-red-500">*</span></label>
+                    <select
+                      className="input-field"
+                      value={reviewForm.new_bed_id}
+                      onChange={e => setReviewForm(f => ({ ...f, new_bed_id: e.target.value }))}
+                    >
+                      <option value="">Select an available bed</option>
+                      {availableRooms.flatMap(room =>
+                        (room.available_beds || []).map(bed => (
+                          <option key={bed.id} value={bed.id}>
+                            Room {room.room_number} - {bed.bed_number} (Block {room.block_name})
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+                )}
 
                 <div className="flex justify-end gap-2 pt-2">
                   <button

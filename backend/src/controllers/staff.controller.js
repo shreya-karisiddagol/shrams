@@ -221,13 +221,16 @@ exports.getTaskDetail = async (req, res, next) => {
  * Body: { status: 'acknowledged'|'in_progress'|'on_hold'|'resolved', note: '...' }
  */
 exports.updateTaskStatus = async (req, res, next) => {
+  let client;
+  let studentId;
+  let cleanStatus;
   try {
     const { id } = req.params;
     const { status, note } = req.body;
 
     if (!isValidUUID(id)) return sendError(res, 'Invalid task ID.', 400);
 
-    const cleanStatus = status?.toLowerCase().replace(/\s+/g, '_');
+    cleanStatus = status?.toLowerCase().replace(/\s+/g, '_');
     const validStatuses = ['acknowledged', 'in_progress', 'on_hold', 'resolved'];
     if (!validStatuses.includes(cleanStatus)) {
       return sendError(res, `Invalid status. Allowed: ${validStatuses.join(', ')}`, 400);
@@ -237,8 +240,20 @@ exports.updateTaskStatus = async (req, res, next) => {
       return sendError(res, 'A note is required when putting a task on hold.', 400);
     }
 
-    const check = await pool.query('SELECT status, work_notes, student_id FROM complaints WHERE id = $1 AND assigned_to = $2', [id, req.user.id]);
-    if (check.rows.length === 0) return sendError(res, 'Task not found.', 404);
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const check = await client.query(
+      'SELECT status, work_notes, student_id, repair_evidence_images FROM complaints WHERE id = $1 AND assigned_to = $2 FOR UPDATE',
+      [id, req.user.id]
+    );
+    if (check.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return sendError(res, 'Task not found.', 404);
+    }
+    if (cleanStatus === 'resolved' && !(check.rows[0].repair_evidence_images || []).length) {
+      await client.query('ROLLBACK');
+      return sendError(res, 'Upload repair evidence before marking this task resolved.', 409);
+    }
 
     const prevNotes = check.rows[0].work_notes ? `${check.rows[0].work_notes}\n` : '';
     const newNote = note?.trim() ? `[${new Date().toLocaleString()}] Status changed to ${cleanStatus}: ${note.trim()}` : `[${new Date().toLocaleString()}] Status changed to ${cleanStatus}`;
@@ -246,21 +261,44 @@ exports.updateTaskStatus = async (req, res, next) => {
 
     const isResolved = cleanStatus === 'resolved';
 
-    await pool.query(
+    await client.query(
       `UPDATE complaints
        SET status = $1,
            work_notes = $2,
            resolved_at = CASE WHEN $3 = true THEN NOW() ELSE resolved_at END,
            updated_at = NOW()
-       WHERE id = $4`,
-      [cleanStatus, updatedNotes, isResolved, id]
+       WHERE id = $4 AND assigned_to = $5`,
+      [cleanStatus, updatedNotes, isResolved, id, req.user.id]
     );
+    await client.query('COMMIT');
+    studentId = check.rows[0].student_id;
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    return next(error);
+  } finally {
+    client?.release();
+  }
 
-    if (isResolved && check.rows[0].student_id) {
-      await notify.complaintResolved(check.rows[0].student_id, id);
+  if (cleanStatus === 'resolved' && studentId) {
+    try {
+      await notify.complaintResolved(studentId, req.params.id);
+    } catch (error) {
+      return next(error);
     }
+  }
+  sendSuccess(res, null, `Task status updated to ${cleanStatus}`);
+};
 
-    sendSuccess(res, null, `Task status updated to ${cleanStatus}`);
+exports.verifyTaskAssignment = async (req, res, next) => {
+  try {
+    if (!isValidUUID(req.params.id)) return sendError(res, 'Invalid task ID.', 400);
+    const result = await pool.query(
+      `SELECT id FROM complaints
+       WHERE id=$1 AND assigned_to=$2 AND status NOT IN ('resolved','closed')`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rows.length) return sendError(res, 'Task not found, not assigned to you, or already completed.', 404);
+    next();
   } catch (error) {
     next(error);
   }
@@ -286,6 +324,32 @@ exports.addWorkNote = async (req, res, next) => {
 
     await pool.query('UPDATE complaints SET work_notes = $1, updated_at = NOW() WHERE id = $2', [updatedNotes, id]);
     sendSuccess(res, null, 'Work note added successfully');
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/staff/tasks/:id/evidence
+ * Upload completion evidence for an assigned complaint.
+ */
+exports.uploadRepairEvidence = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidUUID(id)) return sendError(res, 'Invalid task ID.', 400);
+    if (!req.files?.length) return sendError(res, 'Select at least one repair evidence image.', 400);
+
+    const paths = req.files.map(file => `/uploads/evidence/${file.filename}`);
+    const result = await pool.query(
+      `UPDATE complaints
+       SET repair_evidence_images = COALESCE(repair_evidence_images, ARRAY[]::TEXT[]) || $1::TEXT[],
+           updated_at = NOW()
+       WHERE id = $2 AND assigned_to = $3 AND status NOT IN ('resolved','closed')
+       RETURNING id,repair_evidence_images`,
+      [paths, id, req.user.id]
+    );
+    if (!result.rows.length) return sendError(res, 'Task not found, not assigned to you, or already completed.', 404);
+    sendSuccess(res, result.rows[0], 'Repair evidence uploaded');
   } catch (error) {
     next(error);
   }

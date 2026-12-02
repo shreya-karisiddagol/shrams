@@ -43,9 +43,9 @@ import MaintenanceTaskDetailPage from './pages/maintenance/MaintenanceTaskDetail
 import MaintenanceHistoryPage from './pages/maintenance/MaintenanceHistoryPage'
 import MaintenanceProfilePage from './pages/maintenance/MaintenanceProfilePage'
 
-// Placeholder Pages
-import AdminPlaceholder from './pages/admin/AdminPlaceholder'
-import SuperAdminPlaceholder from './pages/superadmin/SuperAdminPlaceholder'
+// Admin Portals
+import AdminDashboard from './pages/admin/AdminDashboard'
+import SuperAdminDashboard from './pages/superadmin/SuperAdminDashboard'
 
 import LoadingSpinner from './components/common/LoadingSpinner'
 
@@ -146,11 +146,19 @@ function AppRoutes() {
         <Route path="profile" element={<MaintenanceProfilePage />} />
       </Route>
 
-      {/* Admin Portal (Bhumika) */}
-      <Route path="/admin/*" element={<AdminPlaceholder />} />
+      {/* Admin Portal */}
+      <Route path="/admin/*" element={
+        <ProtectedRoute allowedRoles={['admin']}>
+          <AdminDashboard />
+        </ProtectedRoute>
+      } />
 
-      {/* Super Admin Portal (Aneek Verma) */}
-      <Route path="/super-admin/*" element={<SuperAdminPlaceholder />} />
+      {/* Super Admin Portal */}
+      <Route path="/super-admin/*" element={
+        <ProtectedRoute allowedRoles={['super_admin']}>
+          <SuperAdminDashboard />
+        </ProtectedRoute>
+      } />
 
       {/* 404 */}
       <Route path="*" element={

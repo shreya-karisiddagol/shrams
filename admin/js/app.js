@@ -4,16 +4,7 @@
 
 /* ── Auth ────────────────────────────────────────────── */
 function doLogin() {
-  const u = document.getElementById('loginUser').value.trim();
-  const p = document.getElementById('loginPass').value.trim();
-  if (u === DB.admin.username && p === DB.admin.password) {
-    document.getElementById('loginScreen').classList.add('hidden');
-    document.getElementById('appShell').classList.remove('hidden');
-    document.body.classList.remove('login-page');
-    initApp();
-  } else {
-    document.getElementById('loginError').classList.remove('hidden');
-  }
+  window.alert('This legacy mock admin portal is disabled. Use the role-protected portal in the main SHRAMS application.');
 }
 function doLogout() {
   document.getElementById('appShell').classList.add('hidden');

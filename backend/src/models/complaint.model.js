@@ -144,10 +144,10 @@ const ComplaintModel = {
   updateStatus: async (id, status, extra = {}) => {
     const result = await pool.query(
       `UPDATE complaints
-       SET status = $1,
+       SET status = $1::varchar(20),
            assigned_to = COALESCE($2, assigned_to),
            assigned_at = CASE WHEN $2 IS NOT NULL THEN NOW() ELSE assigned_at END,
-           resolved_at = CASE WHEN $1 = 'resolved' THEN NOW() ELSE resolved_at END,
+           resolved_at = CASE WHEN $1::varchar(20) = 'resolved' THEN NOW() ELSE resolved_at END,
            work_notes = COALESCE($3, work_notes),
            updated_at = NOW()
        WHERE id = $4

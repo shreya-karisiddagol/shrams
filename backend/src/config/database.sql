@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
 -- ─── Student Profiles ─────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS student_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   usn VARCHAR(20) UNIQUE NOT NULL,
   department VARCHAR(100),
   semester INTEGER CHECK (semester BETWEEN 1 AND 8),
@@ -89,6 +89,12 @@ CREATE TABLE IF NOT EXISTS beds (
   created_at TIMESTAMP DEFAULT NOW()
 );
 
+-- Idempotent uniqueness constraints for seeded/configuration data
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hostels_name ON hostels(name);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_blocks_hostel_name ON blocks(hostel_id, block_name);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rooms_block_number ON rooms(block_id, room_number);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_beds_room_number ON beds(room_id, bed_number);
+
 -- ─── Hostel Applications ──────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS hostel_applications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -107,6 +113,10 @@ CREATE TABLE IF NOT EXISTS hostel_applications (
   updated_at TIMESTAMP DEFAULT NOW()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hostel_applications_active_student
+  ON hostel_applications(student_id)
+  WHERE status IN ('pending', 'approved', 'waitlisted');
+
 -- ─── Room Allocations ─────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS allocations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -114,7 +124,7 @@ CREATE TABLE IF NOT EXISTS allocations (
   hostel_id UUID REFERENCES hostels(id),
   block_id UUID REFERENCES blocks(id),
   room_id UUID REFERENCES rooms(id),
-  bed_id UUID REFERENCES beds(id) UNIQUE,
+  bed_id UUID REFERENCES beds(id),
   allocated_by UUID REFERENCES users(id),
   allocation_date DATE DEFAULT CURRENT_DATE,
   check_in_date DATE,
@@ -122,6 +132,13 @@ CREATE TABLE IF NOT EXISTS allocations (
   status VARCHAR(20) DEFAULT 'active' CHECK (status IN ('active','vacated','transferred')),
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Existing installations may have a blanket UNIQUE constraint on bed_id.
+ALTER TABLE allocations DROP CONSTRAINT IF EXISTS allocations_bed_id_key;
+
+-- Prevent duplicate active assignments; historical allocations remain allowed.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_allocations_active_student ON allocations(student_id) WHERE status = 'active';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_allocations_active_bed ON allocations(bed_id) WHERE status = 'active';
 
 -- ─── Room Change Requests ─────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS room_change_requests (
@@ -177,6 +194,7 @@ CREATE TABLE IF NOT EXISTS complaints (
   priority VARCHAR(10) DEFAULT 'medium' CHECK (priority IN ('low','medium','high','critical')),
   status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending','acknowledged','in_progress','on_hold','resolved','closed','reopened')),
   images TEXT[],
+  repair_evidence_images TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
   assigned_to UUID REFERENCES users(id),
   assigned_at TIMESTAMP,
   resolved_at TIMESTAMP,
@@ -186,6 +204,18 @@ CREATE TABLE IF NOT EXISTS complaints (
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Super-admin managed operational settings
+CREATE TABLE IF NOT EXISTS system_settings (
+  key VARCHAR(100) PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_by UUID REFERENCES users(id),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+INSERT INTO system_settings (key, value)
+VALUES ('student_registration_enabled', 'true'::jsonb)
+ON CONFLICT (key) DO NOTHING;
 
 -- ─── Notifications ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS notifications (
@@ -212,10 +242,13 @@ CREATE TABLE IF NOT EXISTS announcements (
   created_at TIMESTAMP DEFAULT NOW()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_announcements_hostel_title
+  ON announcements(hostel_id, title);
+
 -- ─── Warden Profiles ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS warden_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   hostel_id UUID REFERENCES hostels(id),
   employee_id VARCHAR(20) UNIQUE,
   department VARCHAR(100),
@@ -225,7 +258,7 @@ CREATE TABLE IF NOT EXISTS warden_profiles (
 -- ─── Maintenance Staff Profiles ───────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS maintenance_staff_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   employee_id VARCHAR(20) UNIQUE,
   category VARCHAR(50),
   assigned_block_id UUID REFERENCES blocks(id),
@@ -261,18 +294,22 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Apply trigger to tables with updated_at
+DROP TRIGGER IF EXISTS update_users_updated_at ON users;
 CREATE TRIGGER update_users_updated_at
   BEFORE UPDATE ON users
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_student_profiles_updated_at ON student_profiles;
 CREATE TRIGGER update_student_profiles_updated_at
   BEFORE UPDATE ON student_profiles
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_hostel_applications_updated_at ON hostel_applications;
 CREATE TRIGGER update_hostel_applications_updated_at
   BEFORE UPDATE ON hostel_applications
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_complaints_updated_at ON complaints;
 CREATE TRIGGER update_complaints_updated_at
   BEFORE UPDATE ON complaints
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

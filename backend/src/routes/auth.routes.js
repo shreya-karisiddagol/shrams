@@ -20,7 +20,7 @@ const registerValidation = [
   body('full_name').trim().notEmpty().withMessage('Full name is required').isLength({ max: 100 }),
   body('email').trim().isEmail().withMessage('Valid email is required').normalizeEmail(),
   body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
-  body('role').optional().isIn(['student', 'warden', 'maintenance']).withMessage('Role must be student, warden, or maintenance'),
+  body('role').optional().isIn(['student']).withMessage('Public registration is available only for students'),
   body('usn').if((val, { req }) => req.body.role === 'student' || !req.body.role).trim().notEmpty().withMessage('USN is required for student registration'),
   body('phone').optional({ values: 'falsy' }),
   body('gender').optional({ values: 'falsy' }).isIn(['male', 'female', 'other']).withMessage('Invalid gender value'),

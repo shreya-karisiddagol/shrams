@@ -24,6 +24,7 @@ export default function MaintenanceTaskDetailPage() {
   const [singleNote, setSingleNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [selectedImage, setSelectedImage] = useState(null)
+  const [evidenceFiles, setEvidenceFiles] = useState([])
 
   const loadTask = () => {
     setLoading(true)
@@ -79,10 +80,31 @@ export default function MaintenanceTaskDetailPage() {
     }
   }
 
+  const handleUploadEvidence = async (e) => {
+    e.preventDefault()
+    if (!evidenceFiles.length) return toast.error('Select at least one repair evidence image.')
+    if (evidenceFiles.length > 5) return toast.error('Upload no more than 5 images at once.')
+    if (evidenceFiles.some(file => file.size > 5 * 1024 * 1024)) return toast.error('Each image must be 5 MB or smaller.')
+    setSubmitting(true)
+    try {
+      const formData = new FormData()
+      evidenceFiles.forEach(file => formData.append('evidence_images', file))
+      await staffService.uploadEvidence(id, formData)
+      setEvidenceFiles([])
+      toast.success('Repair evidence uploaded.')
+      loadTask()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to upload repair evidence.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   if (loading) return <LoadingSpinner text="Loading task details..." />
   if (!task) return null
 
   const isResolved = ['resolved', 'closed'].includes(task.status)
+  const hasEvidence = Boolean(task.repair_evidence_images?.length)
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6 animate-fade-in">
@@ -197,6 +219,36 @@ export default function MaintenanceTaskDetailPage() {
           </div>
         )}
 
+        <section className="space-y-3">
+          <div>
+            <h3 className="font-semibold text-gray-800 text-sm">Repair Evidence</h3>
+            <p className="text-xs text-gray-500">Upload up to 5 JPEG, PNG, GIF, or WebP images (5 MB each). Evidence is required to resolve the task.</p>
+          </div>
+          {hasEvidence ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {task.repair_evidence_images.map((img, i) => (
+                <button type="button" key={`${img}-${i}`} onClick={() => setSelectedImage(img)} className="aspect-square rounded-xl overflow-hidden border border-gray-200 bg-gray-100">
+                  <img src={img} alt={`Repair evidence ${i + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          ) : <p className="text-xs text-gray-400">No repair evidence uploaded yet.</p>}
+          {!isResolved && (
+            <form onSubmit={handleUploadEvidence} className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                multiple
+                onChange={event => setEvidenceFiles(Array.from(event.target.files || []))}
+                className="input-field text-sm"
+              />
+              <button type="submit" disabled={submitting || !evidenceFiles.length} className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-medium disabled:opacity-50">
+                Upload evidence
+              </button>
+            </form>
+          )}
+        </section>
+
         {/* Work Notes / Activity Log */}
         <div className="space-y-3 pt-3 border-t border-gray-100">
           <div className="flex items-center justify-between">
@@ -283,6 +335,9 @@ export default function MaintenanceTaskDetailPage() {
               required={newStatus === 'on_hold'}
             />
           </div>
+          {newStatus === 'resolved' && !hasEvidence && (
+            <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-3">Upload repair evidence before resolving this task.</p>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -294,7 +349,7 @@ export default function MaintenanceTaskDetailPage() {
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (newStatus === 'resolved' && !hasEvidence)}
               className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-medium disabled:opacity-50"
             >
               {submitting ? 'Saving...' : 'Save Status'}

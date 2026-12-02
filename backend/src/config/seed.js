@@ -1,6 +1,8 @@
 /**
  * SHRAMS Database Seeder
- * Populates demo accounts for all roles, hostels, blocks, rooms, and sample data.
+ * Populates hostels, blocks, rooms, and sample data.
+ * Demo accounts are only created when SHRAMS_SEED_DEMO_ACCOUNTS=true and
+ * role-specific passwords are supplied through the environment.
  * Run: node src/config/seed.js
  */
 
@@ -14,29 +16,34 @@ async function seed() {
     console.log('🌱 Starting SHRAMS database seed...');
     await client.query('BEGIN');
 
-    // Password hashes
-    const studentPass = await bcrypt.hash('Student@123', 12);
-    const wardenPass = await bcrypt.hash('Warden@123', 12);
-    const adminPass = await bcrypt.hash('Admin@123', 12);
-    const maintPass = await bcrypt.hash('Staff@123', 12);
-    const superPass = await bcrypt.hash('SuperAdmin@123', 12);
-
-    // 1. Seed Users
-    const usersSql = `
-      INSERT INTO users (full_name, email, password_hash, role, phone, is_active)
-      VALUES 
-        ('Dr. Ramesh Kumar (Warden)', 'warden@shrams.edu', $1, 'warden', '9876543210', true),
-        ('Rahul Sharma', 'student@shrams.edu', $2, 'student', '9876543211', true),
-        ('Priya Patel', 'priya@shrams.edu', $2, 'student', '9876543212', true),
-        ('Amit Verma (Admin)', 'admin@shrams.edu', $3, 'admin', '9876543213', true),
-        ('Suresh Plumber (Staff)', 'maintenance@shrams.edu', $4, 'maintenance', '9876543214', true),
-        ('Rajesh Electrician (Staff)', 'electrician@shrams.edu', $4, 'maintenance', '9876543215', true),
-        ('System Administrator', 'superadmin@shrams.edu', $5, 'super_admin', '9876543216', true)
-      ON CONFLICT (email) DO NOTHING
-      RETURNING id, email, role;
-    `;
-    const usersResult = await client.query(usersSql, [wardenPass, studentPass, adminPass, maintPass, superPass]);
-    console.log(`✅ Users checked/seeded.`);
+    // 1. Optionally seed demo accounts with operator-supplied passwords.
+    if (process.env.SHRAMS_SEED_DEMO_ACCOUNTS === 'true') {
+      const demoUsers = [
+        ['Dr. Ramesh Kumar (Warden)', 'warden@shrams.edu', 'warden', '9876543210', 'SHRAMS_SEED_WARDEN_PASSWORD'],
+        ['Rahul Sharma', 'student@shrams.edu', 'student', '9876543211', 'SHRAMS_SEED_STUDENT_PASSWORD'],
+        ['Priya Patel', 'priya@shrams.edu', 'student', '9876543212', 'SHRAMS_SEED_PRIYA_PASSWORD'],
+        ['Amit Verma (Admin)', 'admin@shrams.edu', 'admin', '9876543213', 'SHRAMS_SEED_ADMIN_PASSWORD'],
+        ['Suresh Plumber (Staff)', 'maintenance@shrams.edu', 'maintenance', '9876543214', 'SHRAMS_SEED_MAINTENANCE_PASSWORD'],
+        ['Rajesh Electrician (Staff)', 'electrician@shrams.edu', 'maintenance', '9876543215', 'SHRAMS_SEED_MAINTENANCE_PASSWORD'],
+        ['System Administrator', 'superadmin@shrams.edu', 'super_admin', '9876543216', 'SHRAMS_SEED_SUPER_ADMIN_PASSWORD'],
+      ];
+      const missingPasswordKeys = [...new Set(demoUsers.map(([, , , , key]) => key))]
+        .filter(key => !process.env[key] || process.env[key].length < 8);
+      if (missingPasswordKeys.length) {
+        throw new Error(`Demo account seeding requires passwords of at least 8 characters: ${missingPasswordKeys.join(', ')}`);
+      }
+      for (const [fullName, email, role, phone, passwordKey] of demoUsers) {
+        const passwordHash = await bcrypt.hash(process.env[passwordKey], 12);
+        await client.query(
+          `INSERT INTO users (full_name,email,password_hash,role,phone,is_active)
+           VALUES ($1,$2,$3,$4,$5,true) ON CONFLICT (email) DO NOTHING`,
+          [fullName, email, passwordHash, role, phone]
+        );
+      }
+      console.log('✅ Demo accounts checked/seeded.');
+    } else {
+      console.log('ℹ️ Demo account creation skipped; no demo passwords were supplied.');
+    }
 
     // Fetch user IDs
     const users = (await client.query('SELECT id, email, role FROM users')).rows;
@@ -71,7 +78,7 @@ async function seed() {
     console.log('✅ Student profiles seeded.');
 
     // 3. Seed Hostels
-    const hostelRes = await client.query(`
+    await client.query(`
       INSERT INTO hostels (name, type, address, total_capacity, warden_id, facilities, rules)
       VALUES 
         ('Aryabhata Boys Hostel', 'boys', 'Campus North Wing, University Campus', 120, $1, 
@@ -80,8 +87,11 @@ async function seed() {
         ('Gargi Girls Hostel', 'girls', 'Campus South Wing, University Campus', 100, $1, 
          ARRAY['High-Speed WiFi', '24/7 Security', 'Mess / Canteen', 'Study Room', 'Medical Room', 'Laundry Room', 'Power Backup'],
          '1. Entry restricted after 9:00 PM. 2. Visitors permitted in lobby only. 3. Proper ID card required.')
-      RETURNING id, name;
+      ON CONFLICT (name) DO NOTHING;
     `, [wardenId]);
+    const hostelRes = await client.query(
+      `SELECT id, name FROM hostels WHERE name IN ('Aryabhata Boys Hostel', 'Gargi Girls Hostel')`
+    );
     console.log('✅ Hostels seeded.');
 
     const boysHostelId = hostelRes.rows.find(h => h.name.includes('Boys'))?.id;
@@ -98,13 +108,17 @@ async function seed() {
     const blockMap = {};
     for (const b of blocksData) {
       if (!b.hostel_id) continue;
-      const bRes = await client.query(`
+      await client.query(`
         INSERT INTO blocks (hostel_id, block_name, total_floors)
         VALUES ($1, $2, $3)
-        RETURNING id, block_name, hostel_id;
+        ON CONFLICT (hostel_id, block_name) DO NOTHING;
       `, [b.hostel_id, b.name, b.floors]);
+      const bRes = await client.query(
+        `SELECT id FROM blocks WHERE hostel_id = $1 AND block_name = $2`,
+        [b.hostel_id, b.name]
+      );
       const key = `${b.hostel_id}_${b.name}`;
-      blockMap[key] = bRes.rows[0].id;
+      blockMap[key] = bRes.rows[0]?.id;
     }
     console.log('✅ Blocks seeded.');
 
@@ -130,22 +144,31 @@ async function seed() {
 
     for (const r of sampleRooms) {
       if (!r.block_id) continue;
-      const roomRes = await client.query(`
+      await client.query(`
         INSERT INTO rooms (block_id, room_number, floor, room_type, capacity, status, amenities)
         VALUES ($1, $2, $3, $4, $5, 'available', $6)
-        RETURNING id;
+        ON CONFLICT (block_id, room_number) DO NOTHING;
       `, [r.block_id, r.room_number, r.floor, r.type, r.capacity, r.amenities]);
-      const roomId = roomRes.rows[0].id;
+      const roomRes = await client.query(
+        `SELECT id FROM rooms WHERE block_id = $1 AND room_number = $2`,
+        [r.block_id, r.room_number]
+      );
+      const roomId = roomRes.rows[0]?.id;
+      if (!roomId) continue;
       if (!firstRoomId) firstRoomId = roomId;
 
       // Create beds for this room
       for (let i = 1; i <= r.capacity; i++) {
-        const bedRes = await client.query(`
+        await client.query(`
           INSERT INTO beds (room_id, bed_number, status)
           VALUES ($1, $2, 'available')
-          RETURNING id;
+          ON CONFLICT (room_id, bed_number) DO NOTHING;
         `, [roomId, `Bed-${i}`]);
-        if (!firstBedId) firstBedId = bedRes.rows[0].id;
+        const bedRes = await client.query(
+          `SELECT id FROM beds WHERE room_id = $1 AND bed_number = $2`,
+          [roomId, `Bed-${i}`]
+        );
+        if (!firstBedId) firstBedId = bedRes.rows[0]?.id;
       }
     }
     console.log('✅ Rooms & Beds seeded.');
@@ -154,7 +177,10 @@ async function seed() {
     if (studentId && firstBedId && firstRoomId && boysHostelId && boysBlockA) {
       await client.query(`
         INSERT INTO allocations (student_id, hostel_id, block_id, room_id, bed_id, allocated_by, allocation_date, check_in_date, status)
-        VALUES ($1, $2, $3, $4, $5, $6, CURRENT_DATE, CURRENT_DATE, 'active')
+        SELECT $1, $2, $3, $4, $5, $6, CURRENT_DATE, CURRENT_DATE, 'active'
+        WHERE NOT EXISTS (
+          SELECT 1 FROM allocations WHERE student_id = $1 AND status = 'active'
+        )
         ON CONFLICT DO NOTHING;
       `, [studentId, boysHostelId, boysBlockA, firstRoomId, firstBedId, wardenId]);
 
@@ -170,7 +196,8 @@ async function seed() {
       VALUES 
         ($1, 'Welcome to the New Academic Semester 2026-27', 'Hostel gates will remain open till 10:00 PM during the induction week. Please ensure you have completed your biometric registration at the hostel reception.', $2, 'important'),
         ($1, 'Mess Timings Update', 'Breakfast: 7:30 AM – 9:00 AM\nLunch: 12:30 PM – 2:00 PM\nSnacks: 5:00 PM – 6:00 PM\nDinner: 7:30 PM – 9:30 PM.\nSpecial feast this Sunday!', $2, 'normal'),
-        ($1, 'Water Tank Maintenance on Saturday', 'Periodic cleaning of overhead water tanks is scheduled for Saturday between 10 AM and 2 PM. Water supply may be interrupted during this period. Please store sufficient water.', $2, 'urgent');
+        ($1, 'Water Tank Maintenance on Saturday', 'Periodic cleaning of overhead water tanks is scheduled for Saturday between 10 AM and 2 PM. Water supply may be interrupted during this period. Please store sufficient water.', $2, 'urgent')
+      ON CONFLICT (hostel_id, title) DO NOTHING;
     `, [boysHostelId, wardenId]);
     console.log('✅ Announcements seeded.');
 
@@ -178,9 +205,13 @@ async function seed() {
     if (studentId) {
       await client.query(`
         INSERT INTO notifications (user_id, title, message, type, is_read)
-        VALUES 
-          ($1, 'Welcome to SHRAMS', 'Your account has been set up. Check your room allocation details in the Room Allocation tab.', 'info', false),
-          ($1, 'Room Allocation Confirmed', 'You have been allocated Room 101, Bed-1 in Aryabhata Boys Hostel Block A.', 'allocation', false);
+        SELECT $1, 'Welcome to SHRAMS', 'Your account has been set up. Check your room allocation details in the Room Allocation tab.', 'info', false
+        WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id = $1 AND title = 'Welcome to SHRAMS')
+      `, [studentId]);
+      await client.query(`
+        INSERT INTO notifications (user_id, title, message, type, is_read)
+        SELECT $1, 'Room Allocation Confirmed', 'You have been allocated Room 101, Bed-1 in Aryabhata Boys Hostel Block A.', 'allocation', false
+        WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id = $1 AND title = 'Room Allocation Confirmed')
       `, [studentId]);
       console.log('✅ Notifications seeded.');
     }
@@ -190,9 +221,10 @@ async function seed() {
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('❌ Seeding failed:', err.message);
+    process.exitCode = 1;
   } finally {
     client.release();
-    process.exit(0);
+    // process.exitCode is set on failure and left unset on success.
   }
 }
 

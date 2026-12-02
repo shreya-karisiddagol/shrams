@@ -4,9 +4,6 @@
 
 const DB = {
 
-  /* ── Admin ─────────────────────────────────────────── */
-  admin: { username: 'admin', password: 'admin123', name: 'Admin User', email: 'admin@shrams.edu' },
-
   /* ── Students ──────────────────────────────────────── */
   students: [
     { id:'S001', name:'Aarav Sharma',      usn:'1VK21CS001', dept:'Computer Science',       sem:5, email:'aarav@college.edu',    phone:'9876543210', parentPhone:'9876543200', status:'active',   room:'A-101', hostel:'Boys Hostel A', gender:'Male',   doa:'2024-08-01' },

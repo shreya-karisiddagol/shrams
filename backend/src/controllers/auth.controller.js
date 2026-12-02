@@ -8,7 +8,7 @@ const jwt = require('jsonwebtoken');
 const { validationResult } = require('express-validator');
 const pool = require('../config/db');
 const HostelModel = require('../models/hostel.model');
-const { sendSuccess, sendError, formatValidationErrors, sanitizeUser, generateToken, isValidUUID } = require('../utils/helpers');
+const { sendSuccess, sendError, formatValidationErrors, sanitizeUser, isValidUUID } = require('../utils/helpers');
 
 /**
  * Generate a signed JWT for the given user
@@ -33,6 +33,13 @@ exports.register = async (req, res, next) => {
       return sendError(res, 'Validation failed', 422, formatValidationErrors(errors.array()));
     }
 
+    const registrationSetting = await pool.query(
+      `SELECT value FROM system_settings WHERE key = 'student_registration_enabled'`
+    );
+    if (registrationSetting.rows[0] && registrationSetting.rows[0].value === false) {
+      return sendError(res, 'Student registration is currently disabled.', 403);
+    }
+
     const {
       full_name, email, password, phone, role = 'student',
       // Student specific fields
@@ -42,6 +49,11 @@ exports.register = async (req, res, next) => {
       // Warden specific fields
       employee_id, hostel_id,
     } = req.body;
+
+    // Public registration must never be able to create privileged accounts.
+    if (role !== 'student') {
+      return sendError(res, 'Only student accounts can be created through public registration.', 403);
+    }
 
     // Check if email already exists
     const emailCheck = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
@@ -195,7 +207,7 @@ exports.login = async (req, res, next) => {
 // ─── Forgot Password ──────────────────────────────────────────────────────────
 /**
  * POST /api/auth/forgot-password
- * Generates a reset token and stores it (email sending is a stub — integrate SMTP/SendGrid as needed)
+ * Password reset is unavailable until an email delivery provider is configured.
  */
 exports.forgotPassword = async (req, res, next) => {
   try {
@@ -204,30 +216,11 @@ exports.forgotPassword = async (req, res, next) => {
       return sendError(res, 'Validation failed', 422, formatValidationErrors(errors.array()));
     }
 
-    const { email } = req.body;
-
-    const result = await pool.query('SELECT id, full_name, email FROM users WHERE email = $1', [email]);
-
-    // Always return 200 to prevent user enumeration
-    if (result.rows.length === 0) {
-      return sendSuccess(res, null, 'If an account exists with this email, a reset link has been sent.');
-    }
-
-    const user = result.rows[0];
-
-    // Generate reset token and set 1-hour expiry
-    const resetToken = generateToken(48);
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-
-    await pool.query(
-      'UPDATE users SET reset_token = $1, reset_token_expires = $2 WHERE id = $3',
-      [resetToken, expiresAt, user.id]
+    return sendError(
+      res,
+      'Password reset is unavailable because email delivery is not configured. Contact an administrator for assistance.',
+      501
     );
-
-    // TODO: Send email with reset link: `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`
-    console.log(`[DEV] Password reset token for ${email}: ${resetToken}`);
-
-    return sendSuccess(res, { resetToken }, 'Password reset token generated. Check your email.');
   } catch (error) {
     next(error);
   }

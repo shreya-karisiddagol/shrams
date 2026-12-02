@@ -47,9 +47,9 @@ shrams/
         │   ├── auth/         # Login, Register, Forgot Password
         │   ├── student/      # All student pages
         │   ├── warden/       # All warden pages
-        │   ├── maintenance/  # 🔧 Preeti (placeholder)
-        │   ├── admin/        # 🔧 Bhumika (placeholder)
-        │   └── superadmin/   # 🔧 Aneek Verma (placeholder)
+        │   ├── maintenance/  # Maintenance tasks and repair evidence
+        │   ├── admin/        # Hostel and student operations
+        │   └── superadmin/   # Admin accounts and system settings
         └── services/         # Axios API service layer
 ```
 
@@ -87,6 +87,10 @@ cp .env.example .env
 # Install dependencies
 npm install
 
+# Apply repeatable migrations to an existing database
+psql -U postgres -d shrams_db -f src/config/migrate_constraints.sql
+psql -U postgres -d shrams_db -f src/config/migrate_admin_features.sql
+
 # Start development server
 npm run dev
 ```
@@ -117,7 +121,17 @@ After running the SQL schema, you can register accounts via the app.
 | Warden      | Admin creates warden accounts |
 | Maintenance | Admin creates staff accounts  |
 | Admin       | Super Admin creates accounts  |
-| Super Admin | Seed directly in DB           |
+| Super Admin | Provisioned with an operator-supplied password |
+
+Public registration only creates student accounts. The infrastructure seeder does not create user accounts by default. To optionally create demo accounts, set `SHRAMS_SEED_DEMO_ACCOUNTS=true` and provide unique `SHRAMS_SEED_*_PASSWORD` values in the backend environment before running `npm run seed`; it will not change passwords for accounts that already exist.
+
+The former standalone `admin/` static demo has been disabled because it used mock records and a hardcoded login. Use the role-protected Admin and Super Admin pages in the React application instead.
+
+### Admin, Super Admin, and Maintenance
+- Admin manages students and staff, hostels, blocks, rooms, bed availability, applications, complaints, and occupancy reports.
+- Super Admin manages Admin accounts and the student-registration setting.
+- Maintenance staff can view assigned complaints, record work notes and status changes, and upload completion evidence; evidence is required before resolving a task.
+- Admin routes require the `admin` role; Super Admin routes require `super_admin`. Student registration cannot create privileged accounts.
 
 ---
 
@@ -157,9 +171,11 @@ After running the SQL schema, you can register accounts via the app.
 |--------|----------|-------------|
 | POST | `/api/auth/register` | Register new student |
 | POST | `/api/auth/login` | Login |
-| POST | `/api/auth/forgot-password` | Request password reset |
+| POST | `/api/auth/forgot-password` | Unavailable until email delivery is configured (returns HTTP 501) |
 | POST | `/api/auth/reset-password` | Reset password |
 | GET  | `/api/auth/me` | Get current user |
+
+Password reset email delivery is not configured. The forgot-password UI directs users to an administrator, and the API does not create unusable reset tokens. No paid email provider or email credentials are included.
 
 ### Student (requires `Bearer token`)
 | Method | Endpoint | Description |
@@ -186,12 +202,14 @@ After running the SQL schema, you can register accounts via the app.
 
 ## 🗄️ Database Schema
 
-15 tables:
+Core tables:
 `users` · `student_profiles` · `warden_profiles` · `maintenance_staff_profiles` ·
 `hostels` · `blocks` · `rooms` · `beds` ·
 `hostel_applications` · `allocations` ·
 `room_change_requests` · `vacating_requests` · `transfer_requests` ·
 `complaints` · `notifications` · `announcements`
+
+The admin/evidence migration adds the `system_settings` table and repair-evidence image paths to complaints.
 
 ---
 

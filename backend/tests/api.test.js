@@ -5,13 +5,14 @@
  *        Warden  (dashboard, applications review, allocations, rooms, complaints)
  *
  * Run: node tests/api.test.js
- * Requires: backend running on http://localhost:5000
+ * Requires: backend running on http://localhost:5000 (or set SHRAMS_API_URL)
  */
 
 const http = require('http')
 const https = require('https')
+const crypto = require('crypto')
 
-const BASE_URL = 'http://localhost:5000/api'
+const BASE_URL = process.env.SHRAMS_API_URL || 'http://localhost:5000/api'
 let studentToken = ''
 let wardenToken  = ''
 let studentId    = ''
@@ -74,12 +75,9 @@ function assert(condition, message) {
 
 // ─── TESTS ────────────────────────────────────────────────────────────────────
 
-const STUDENT_EMAIL = `test.student.${Date.now()}@shrams.edu`
-const STUDENT_PASS  = 'Test@1234'
+const STUDENT_EMAIL = `test.student.${crypto.randomBytes(8).toString('hex')}@shrams.edu`
+const STUDENT_PASS  = `Test-${crypto.randomBytes(24).toString('hex')}`
 const STUDENT_USN   = `1AB${Date.now().toString().slice(-6)}`
-
-const WARDEN_EMAIL  = `warden.${Date.now()}@shrams.edu`
-const WARDEN_PASS   = 'Warden@1234'
 
 const tests = [
 
@@ -140,6 +138,22 @@ const tests = [
     assert(r.status === 422, `Expected 422, got ${r.status}`)
   }),
 
+  test('POST /auth/register → public registration rejects privileged roles', async () => {
+    for (const role of ['warden', 'maintenance', 'admin', 'super_admin']) {
+      const r = await request('POST', '/auth/register', {
+        full_name: 'Privileged Registration Test',
+        email: `blocked.${role}.${Date.now()}@shrams.invalid`,
+        password: STUDENT_PASS,
+        role,
+      })
+      assert(r.status === 422, `Expected 422 for ${role}, got ${r.status}`)
+      assert(
+        r.body?.errors?.role === 'Public registration is available only for students',
+        `Expected role validation error for ${role}, got ${JSON.stringify(r.body?.errors)}`
+      )
+    }
+  }),
+
   // ── LOGIN ───────────────────────────────────────────────────────────────────
   test('POST /auth/login → valid credentials return token', async () => {
     const r = await request('POST', '/auth/login', { email: STUDENT_EMAIL, password: STUDENT_PASS })
@@ -183,14 +197,16 @@ const tests = [
   }),
 
   // ── FORGOT PASSWORD ─────────────────────────────────────────────────────────
-  test('POST /auth/forgot-password → valid email returns 200', async () => {
+  test('POST /auth/forgot-password → reports email delivery is not configured', async () => {
     const r = await request('POST', '/auth/forgot-password', { email: STUDENT_EMAIL })
-    assert(r.status === 200, `Expected 200, got ${r.status}`)
+    assert(r.status === 501, `Expected 501, got ${r.status}`)
+    assert(r.body?.message?.includes('email delivery is not configured'), 'Expected explicit email configuration message')
   }),
 
-  test('POST /auth/forgot-password → unknown email still returns 200 (no enumeration)', async () => {
+  test('POST /auth/forgot-password → unknown email receives the same unavailable response', async () => {
     const r = await request('POST', '/auth/forgot-password', { email: 'ghost@nowhere.com' })
-    assert(r.status === 200, `Expected 200, got ${r.status}`)
+    assert(r.status === 501, `Expected 501, got ${r.status}`)
+    assert(r.body?.message?.includes('email delivery is not configured'), 'Expected the same generic configuration message')
   }),
 
   // ── STUDENT PROFILE ─────────────────────────────────────────────────────────
@@ -266,6 +282,21 @@ const tests = [
     assert(r.status === 403, `Expected 403 (student accessing warden route), got ${r.status}`)
   }),
 
+  test('GET /admin/dashboard → student token blocked (403)', async () => {
+    const r = await request('GET', '/admin/dashboard', null, studentToken)
+    assert(r.status === 403, `Expected 403 (student accessing admin route), got ${r.status}`)
+  }),
+
+  test('GET /super-admin/dashboard → student token blocked (403)', async () => {
+    const r = await request('GET', '/super-admin/dashboard', null, studentToken)
+    assert(r.status === 403, `Expected 403 (student accessing super-admin route), got ${r.status}`)
+  }),
+
+  test('GET /staff/tasks → student token blocked (403)', async () => {
+    const r = await request('GET', '/staff/tasks', null, studentToken)
+    assert(r.status === 403, `Expected 403 (student accessing maintenance route), got ${r.status}`)
+  }),
+
 ]
 
 // ─── Run all tests ────────────────────────────────────────────────────────────
@@ -293,13 +324,11 @@ const tests = [
     console.log('\n🎉 All tests passed!')
   }
 
-  console.log('\n📌 Test Credentials Created:')
+  console.log('\n📌 Test account created:')
   console.log(`  Student Email : ${STUDENT_EMAIL}`)
   console.log(`  Student USN   : ${STUDENT_USN}`)
-  console.log(`  Password      : ${STUDENT_PASS}`)
   console.log('\n📌 How to view your database:')
   console.log('  pgAdmin 4  → Open from Start Menu → Connect to localhost:5432')
-  console.log('  Login with : user=postgres, password=postgres123')
   console.log('  Database   : shrams_db')
   console.log('  Tables     : users, student_profiles, hostels, rooms, beds,')
   console.log('               hostel_applications, allocations, complaints, notifications...')

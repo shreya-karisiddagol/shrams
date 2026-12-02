@@ -14,6 +14,8 @@ const authRoutes = require('./src/routes/auth.routes');
 const studentRoutes = require('./src/routes/student.routes');
 const wardenRoutes = require('./src/routes/warden.routes');
 const staffRoutes = require('./src/routes/staff.routes');
+const adminRoutes = require('./src/routes/admin.routes');
+const superAdminRoutes = require('./src/routes/superadmin.routes');
 
 // Middleware imports
 const { errorHandler, notFound } = require('./src/middleware/errorHandler');
@@ -59,6 +61,8 @@ app.use('/api/warden', wardenRoutes);
 app.use('/api/wardens', wardenRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/maintenance', staffRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/super-admin', superAdminRoutes);
 
 // ─── 404 Handler ─────────────────────────────────────────────────────────────
 app.use(notFound);
