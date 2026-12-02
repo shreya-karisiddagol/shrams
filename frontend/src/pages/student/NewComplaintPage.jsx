@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { studentService } from '../../services/api'
 import toast from 'react-hot-toast'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
+import PageHeader from '../../components/common/PageHeader'
 import { useDropzone } from 'react-dropzone'
 import { PhotoIcon, XMarkIcon } from '@heroicons/react/24/outline'
 
@@ -51,11 +52,12 @@ export default function NewComplaintPage() {
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">New Complaint</h1>
-        <p className="text-gray-500 text-sm">Report a maintenance issue in your room</p>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Service desk"
+        title="New complaint"
+        subtitle="Report a maintenance issue in your room and route it to the right team."
+      />
 
       <form onSubmit={handleSubmit} className="card space-y-5">
         {/* Category */}

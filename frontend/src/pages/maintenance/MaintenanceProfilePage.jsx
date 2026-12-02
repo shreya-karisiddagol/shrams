@@ -106,15 +106,16 @@ export default function MaintenanceProfilePage() {
   ]
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
-        <p className="text-gray-500 text-sm">Manage your personal information and availability settings</p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Staff identity"
+        title="My profile"
+        subtitle="Manage your personal information and availability settings."
+      />
 
       {/* Header Profile Card */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-5">
-        <div className="w-20 h-20 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-3xl shadow-inner flex-shrink-0">
+      <div className="card flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+        <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-2xl border border-amber-500/20 bg-amber-500/10 font-display text-3xl font-semibold text-amber-300">
           {profile?.full_name?.[0]?.toUpperCase() || 'M'}
         </div>
         <div className="flex-1 text-center sm:text-left">

@@ -2,14 +2,17 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { studentService } from '../../services/api'
 import { useAuth } from '../../hooks/useAuth'
-import StatCard from '../../components/common/StatCard'
 import Badge from '../../components/common/Badge'
-import LoadingSpinner from '../../components/common/LoadingSpinner'
+import PageHeader from '../../components/common/PageHeader'
+import { SkeletonStats, SkeletonPanel } from '../../components/common/Skeleton'
 import {
   DocumentTextIcon, BuildingOfficeIcon, WrenchScrewdriverIcon,
-  BellIcon, PlusIcon, ArrowRightIcon, ClockIcon, CheckCircleIcon
+  BellIcon, PlusIcon, ArrowRightIcon, CheckCircleIcon,
+  MapPinIcon, CalendarDaysIcon, SparklesIcon, QueueListIcon,
 } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
+
+const STAGES = ['Submitted', 'Under review', 'Decision']
 
 export default function StudentDashboard() {
   const { user } = useAuth()
@@ -37,185 +40,259 @@ export default function StudentDashboard() {
           notifications: notifs.status === 'fulfilled' ? notifs.value.data?.data?.notifications || [] : [],
           unreadCount: notifs.status === 'fulfilled' ? notifs.value.data?.data?.unread_count || 0 : 0,
         })
-      } finally { setLoading(false) }
+      } finally {
+        setLoading(false)
+      }
     }
     load()
   }, [])
 
-  if (loading) return <LoadingSpinner text="Loading dashboard..." />
-
-  const { application, allocation, complaints, notifications, unreadCount } = data || {}
+  const { application, allocation, complaints = [], notifications = [], unreadCount = 0 } = data || {}
+  const openComplaints = complaints.filter((c) => !['resolved', 'closed'].includes(c.status)).length
+  const stageIndex =
+    application?.status === 'pending' ? 1 : application ? 2 : -1
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in">
-      {/* Welcome */}
-      <div className="bg-gradient-to-r from-primary-600 to-primary-800 rounded-2xl p-6 text-white">
-        <h1 className="text-2xl font-bold">Hello, {user?.full_name?.split(' ')[0]} 👋</h1>
-        <p className="text-primary-200 mt-1 text-sm">Welcome to your hostel management portal</p>
-        <div className="flex gap-3 mt-4">
-          <Link to="/student/application/new" className="bg-white/20 hover:bg-white/30 text-white text-sm px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-1">
-            <PlusIcon className="w-4 h-4" /> Apply for Hostel
-          </Link>
-          <Link to="/student/complaints/new" className="bg-white/20 hover:bg-white/30 text-white text-sm px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-1">
-            <WrenchScrewdriverIcon className="w-4 h-4" /> New Complaint
-          </Link>
-        </div>
-      </div>
+    <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="Resident workspace"
+        title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${user?.full_name?.split(' ')[0] || 'student'}`}
+        subtitle={format(new Date(), 'EEEE, dd MMMM yyyy')}
+        actions={
+          <>
+            <Link to="/student/complaints/new" className="btn-secondary">
+              <WrenchScrewdriverIcon className="h-4 w-4" /> New complaint
+            </Link>
+            <Link to="/student/application/new" className="btn-primary">
+              <PlusIcon className="h-4 w-4" /> Apply for hostel
+            </Link>
+          </>
+        }
+      />
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={DocumentTextIcon} label="Application" value={application?.status || 'None'} sub={application ? 'Last submitted' : 'No application yet'} iconBg="bg-blue-100" iconColor="text-blue-600" />
-        <StatCard icon={BuildingOfficeIcon} label="Allocation" value={allocation ? 'Allocated' : 'Not Assigned'} sub={allocation ? `Room ${allocation.room_number}` : 'Apply first'} iconBg="bg-green-100" iconColor="text-green-600" />
-        <StatCard icon={WrenchScrewdriverIcon} label="Open Complaints" value={complaints.filter(c => !['resolved','closed'].includes(c.status)).length} sub="Active issues" iconBg="bg-orange-100" iconColor="text-orange-600" />
-        <StatCard icon={BellIcon} label="Notifications" value={unreadCount} sub="Unread messages" iconBg="bg-purple-100" iconColor="text-purple-600" />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Application Status */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-gray-900">Application Status</h2>
-            <Link to="/student/application/status" className="text-primary-600 text-sm flex items-center gap-1 hover:gap-2 transition-all">View <ArrowRightIcon className="w-3 h-3" /></Link>
+      {loading ? (
+        <>
+          <SkeletonStats count={4} />
+          <div className="grid gap-5 lg:grid-cols-3">
+            <div className="lg:col-span-2"><SkeletonPanel rows={5} /></div>
+            <SkeletonPanel rows={4} />
           </div>
-          {application ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-600">Status</span>
-                <Badge status={application.status} />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-600">Applied On</span>
-                <span className="text-sm font-medium">{format(new Date(application.created_at), 'dd MMM yyyy')}</span>
-              </div>
-              {(application.preferred_hostel_name || application.hostel_name) && (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">Preferred Hostel</span>
-                  <span className="text-sm font-medium">{application.preferred_hostel_name || application.hostel_name}</span>
+        </>
+      ) : (
+        <>
+          {/* Residency hero */}
+          <section className="celestial-panel animate-fade-up">
+            <div className="pointer-events-none absolute inset-0 surface-grid opacity-35" />
+            <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-primary-500/[0.16] blur-[90px]" />
+            <div className="pointer-events-none absolute -bottom-28 left-1/3 h-56 w-72 rounded-full bg-warden-500/[0.08] blur-[100px]" />
+            <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.5fr_1fr] lg:items-center">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="chip">
+                    <SparklesIcon className="h-3.5 w-3.5 text-primary-500" />
+                    Residency status
+                  </span>
+                  <Badge status={allocation?.status || (application ? 'pending' : 'inactive')} label={allocation ? 'Active resident' : application ? 'Application in progress' : 'Not applied'} size="md" />
                 </div>
-              )}
-              {/* Timeline */}
-              <div className="mt-4 flex items-center gap-0">
-                {['Applied','Under Review','Decision'].map((s, i) => {
-                  const done = (application.status === 'pending' && i === 0) ||
-                    (application.status !== 'pending' && i <= 1) ||
-                    (['approved','rejected'].includes(application.status) && i === 2)
-                  return (
-                    <div key={s} className="flex items-center flex-1">
-                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 ${done ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-400'}`}>
-                        {done ? '✓' : i + 1}
+
+                {allocation ? (
+                  <>
+                    <div className="mt-5 flex items-end gap-4">
+                      <p className="celestial-serif text-[76px] font-medium leading-none tracking-tight text-mist-50">
+                        {allocation.room_number}
+                      </p>
+                      <div className="pb-1.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist-500">Room number</p>
+                        <p className="text-sm font-medium text-mist-200">{allocation.hostel_name}</p>
                       </div>
-                      <span className={`text-xs ml-1 ${done ? 'text-primary-600 font-medium' : 'text-gray-400'}`}>{s}</span>
-                      {i < 2 && <div className={`flex-1 h-0.5 mx-1 ${done ? 'bg-primary-600' : 'bg-gray-200'}`} />}
                     </div>
-                  )
-                })}
+                    <p className="mt-3 max-w-md text-sm leading-relaxed text-mist-400">
+                      You are assigned to bed <span className="font-medium text-mist-200">{allocation.bed_number}</span> in
+                      block <span className="font-medium text-mist-200">{allocation.block_name}</span>. Keep your residency
+                      details up to date.
+                    </p>
+                    <div className="mt-6 flex flex-wrap gap-2.5">
+                      <span className="chip"><BuildingOfficeIcon className="h-3.5 w-3.5" /> Block {allocation.block_name || '—'}</span>
+                      <span className="chip capitalize"><QueueListIcon className="h-3.5 w-3.5" /> {allocation.room_type || 'Standard'} room</span>
+                      <span className="chip"><CalendarDaysIcon className="h-3.5 w-3.5" /> {allocation.check_in_date ? `Checked in ${format(new Date(allocation.check_in_date), 'dd MMM yyyy')}` : 'Check-in pending'}</span>
+                    </div>
+                    <Link to="/student/allocation" className="btn-secondary mt-6">
+                      View allocation <ArrowRightIcon className="h-4 w-4" />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="mt-5 font-display text-3xl font-semibold tracking-tight text-mist-50">
+                      No room assigned yet.
+                    </h2>
+                    <p className="mt-2 max-w-md text-sm leading-relaxed text-mist-400">
+                      {application
+                        ? 'Your application is in the review pipeline. You will be notified the moment a decision is made.'
+                        : 'Submit a hostel application to enter the allocation engine and secure your campus residence.'}
+                    </p>
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      <Link to={application ? '/student/application/status' : '/student/application/new'} className="btn-primary">
+                        {application ? 'Track application' : 'Start application'}
+                        <ArrowRightIcon className="h-4 w-4" />
+                      </Link>
+                      <Link to="/student/services" className="btn-secondary">Explore services</Link>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Application fingerprint */}
+              <div className="rounded-2xl border border-white/[0.07] bg-ink-900/70 p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-500">Application</p>
+                  {application ? <Badge status={application.status} /> : <span className="text-[11px] text-mist-600">None</span>}
+                </div>
+                <p className="mt-3 font-display text-2xl font-semibold text-mist-50">
+                  {application ? (application.preferred_hostel_name || application.hostel_name || 'Hostel') : 'Not started'}
+                </p>
+                <p className="mt-1 text-xs text-mist-500">
+                  {application ? `Submitted ${format(new Date(application.created_at), 'dd MMM yyyy')}` : 'Your application record appears here.'}
+                </p>
+
+                <div className="mt-6 space-y-3">
+                  {STAGES.map((stage, i) => {
+                    const done = application ? i <= stageIndex : false
+                    const active = application && i === stageIndex
+                    return (
+                      <div key={stage} className="flex items-center gap-3">
+                        <span
+                          className={`grid h-6 w-6 flex-shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
+                            done
+                              ? 'bg-primary-500 text-ink-950'
+                              : 'border border-white/10 text-mist-600'
+                          }`}
+                        >
+                          {done ? '✓' : i + 1}
+                        </span>
+                        <span className={`flex-1 text-xs ${done ? 'font-medium text-mist-200' : 'text-mist-600'}`}>{stage}</span>
+                        {active && <span className="text-[10px] font-medium uppercase tracking-wider text-primary-500">Current</span>}
+                      </div>
+                    )
+                  })}
+                </div>
+                <Link to="/student/application/status" className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-primary-500 hover:text-primary-400">
+                  Full application record <ArrowRightIcon className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
-          ) : (
-            <div className="text-center py-6">
-              <DocumentTextIcon className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-gray-500 text-sm">No application submitted yet</p>
-              <Link to="/student/application/new" className="btn-primary mt-3 text-sm px-4 py-2 inline-block">Apply Now</Link>
-            </div>
-          )}
-        </div>
+          </section>
 
-        {/* Current Allocation */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-gray-900">Room Allocation</h2>
-            <Link to="/student/allocation" className="text-primary-600 text-sm flex items-center gap-1 hover:gap-2 transition-all">View <ArrowRightIcon className="w-3 h-3" /></Link>
-          </div>
-          {allocation ? (
-            <div className="space-y-3">
-              <div className="bg-primary-50 rounded-xl p-4">
-                <div className="grid grid-cols-2 gap-3">
-                  {[
-                    ['Hostel', allocation.hostel_name],
-                    ['Block', allocation.block_name],
-                    ['Room', allocation.room_number],
-                    ['Bed', allocation.bed_number],
-                    ['Type', allocation.room_type],
-                    ['Check-in', allocation.check_in_date ? format(new Date(allocation.check_in_date), 'dd MMM yyyy') : '—'],
-                  ].map(([k, v]) => (
-                    <div key={k}>
-                      <p className="text-xs text-primary-600 font-medium">{k}</p>
-                      <p className="text-sm font-semibold text-gray-900 capitalize">{v || '—'}</p>
-                    </div>
-                  ))}
+          {/* KPI strip */}
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { icon: DocumentTextIcon, label: 'Application', value: application?.status ? application.status.replace('_', ' ') : 'None', sub: application ? 'Latest submission' : 'No application yet', tone: 'text-blue-300 bg-blue-500/10' },
+              { icon: BuildingOfficeIcon, label: 'Allocation', value: allocation ? 'Active' : 'Pending', sub: allocation ? `Room ${allocation.room_number}` : 'Not assigned', tone: 'text-primary-500 bg-primary-500/10' },
+              { icon: WrenchScrewdriverIcon, label: 'Open complaints', value: openComplaints, sub: 'Awaiting resolution', tone: 'text-amber-300 bg-amber-500/10' },
+              { icon: BellIcon, label: 'Unread updates', value: unreadCount, sub: 'Notifications', tone: 'text-violet-300 bg-violet-500/10' },
+            ].map(({ icon: Icon, label, value, sub, tone }) => (
+              <div key={label} className="card card-hover flex items-center gap-4 p-5">
+                <span className={`grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl border border-white/[0.06] ${tone}`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-mist-500">{label}</p>
+                  <p className="numeric mt-1 truncate text-xl capitalize text-mist-50">{value}</p>
+                  <p className="truncate text-[11px] text-mist-600">{sub}</p>
                 </div>
               </div>
-              <Badge status={allocation.status} />
-            </div>
-          ) : (
-            <div className="text-center py-6">
-              <BuildingOfficeIcon className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-gray-500 text-sm">No room allocated yet</p>
-              <p className="text-gray-400 text-xs mt-1">Apply for a hostel to get a room</p>
-            </div>
-          )}
-        </div>
+            ))}
+          </section>
 
-        {/* Recent Complaints */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-gray-900">Recent Complaints</h2>
-            <Link to="/student/complaints" className="text-primary-600 text-sm flex items-center gap-1 hover:gap-2 transition-all">View All <ArrowRightIcon className="w-3 h-3" /></Link>
-          </div>
-          {complaints.length > 0 ? (
-            <div className="space-y-3">
-              {complaints.map(c => (
-                <div key={c.id} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors">
-                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                    c.status === 'pending' ? 'bg-yellow-400' :
-                    c.status === 'resolved' ? 'bg-green-400' :
-                    c.status === 'in_progress' ? 'bg-blue-400' : 'bg-gray-400'
-                  }`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900 truncate">{c.title}</p>
-                    <p className="text-xs text-gray-500">{c.category} · {format(new Date(c.created_at), 'dd MMM')}</p>
-                  </div>
-                  <Badge status={c.status} />
+          <div className="grid gap-5 lg:grid-cols-3">
+            {/* Complaints */}
+            <section className="panel lg:col-span-2">
+              <div className="panel-header">
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-mist-50">Service requests</h2>
+                  <p className="mt-0.5 text-[11px] text-mist-500">Your most recent maintenance activity</p>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-6">
-              <CheckCircleIcon className="w-10 h-10 text-green-200 mx-auto mb-2" />
-              <p className="text-gray-500 text-sm">No complaints yet 🎉</p>
-            </div>
-          )}
-        </div>
-
-        {/* Recent Notifications */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-gray-900">Recent Notifications</h2>
-            <Link to="/student/notifications" className="text-primary-600 text-sm flex items-center gap-1 hover:gap-2 transition-all">View All <ArrowRightIcon className="w-3 h-3" /></Link>
-          </div>
-          {notifications.length > 0 ? (
-            <div className="space-y-3">
-              {notifications.map(n => (
-                <div key={n.id} className={`p-3 rounded-lg ${!n.is_read ? 'bg-primary-50 border border-primary-100' : 'bg-gray-50'}`}>
-                  <div className="flex items-start gap-2">
-                    {!n.is_read && <div className="w-2 h-2 rounded-full bg-primary-500 mt-1.5 flex-shrink-0" />}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900">{n.title}</p>
-                      <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
-                      <p className="text-xs text-gray-400 mt-1">{format(new Date(n.created_at), 'dd MMM · hh:mm a')}</p>
+                <Link to="/student/complaints" className="text-xs font-medium text-primary-500 hover:text-primary-400">View all →</Link>
+              </div>
+              <div className="p-2">
+                {complaints.length > 0 ? (
+                  complaints.map((c) => (
+                    <div key={c.id} className="flex items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.025]">
+                      <span className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                        c.status === 'pending' ? 'bg-amber-400' :
+                        c.status === 'resolved' || c.status === 'closed' ? 'bg-emerald-400' :
+                        c.status === 'in_progress' ? 'bg-violet-400' : 'bg-mist-500'
+                      }`} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-medium text-mist-100">{c.title}</p>
+                        <p className="mt-0.5 text-[11px] text-mist-500">{c.category} · {format(new Date(c.created_at), 'dd MMM yyyy')}</p>
+                      </div>
+                      <Badge status={c.status} />
                     </div>
+                  ))
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <CheckCircleIcon className="h-8 w-8 text-emerald-400/60" />
+                    <p className="mt-3 text-sm font-medium text-mist-200">No open issues</p>
+                    <p className="mt-1 text-xs text-mist-500">Raise a complaint if something needs attention in your block.</p>
+                    <Link to="/student/complaints/new" className="btn-secondary mt-4">New complaint</Link>
                   </div>
+                )}
+              </div>
+            </section>
+
+            {/* Notifications timeline */}
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-mist-50">Signal feed</h2>
+                  <p className="mt-0.5 text-[11px] text-mist-500">Latest campus updates</p>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-6">
-              <BellIcon className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-gray-500 text-sm">No notifications yet</p>
-            </div>
-          )}
-        </div>
-      </div>
+                <Link to="/student/notifications" className="text-xs font-medium text-primary-500 hover:text-primary-400">All →</Link>
+              </div>
+              <div className="p-4">
+                {notifications.length > 0 ? (
+                  <div className="relative space-y-4 before:absolute before:bottom-2 before:left-[3px] before:top-2 before:w-px before:bg-white/[0.07]">
+                    {notifications.map((n) => (
+                      <div key={n.id} className="relative pl-4">
+                        <span className={`absolute left-0 top-1.5 h-[7px] w-[7px] rounded-full ${!n.is_read ? 'bg-primary-500 shadow-[0_0_0_3px_rgba(201,255,92,0.14)]' : 'bg-mist-600'}`} />
+                        <p className={`text-xs font-medium ${!n.is_read ? 'text-mist-100' : 'text-mist-300'}`}>{n.title}</p>
+                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-mist-500">{n.message}</p>
+                        <p className="mt-1 font-mono text-[10px] text-mist-600">{format(new Date(n.created_at), 'dd MMM · HH:mm')}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <BellIcon className="h-8 w-8 text-mist-600" />
+                    <p className="mt-3 text-sm font-medium text-mist-300">All caught up</p>
+                    <p className="mt-1 text-xs text-mist-500">New updates will appear here.</p>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+
+          {/* Quick links */}
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { to: '/student/allocation', icon: MapPinIcon, title: 'My residency', copy: 'Room, block and bed details' },
+              { to: '/student/announcements', icon: SparklesIcon, title: 'Announcements', copy: 'Notices from your warden' },
+              { to: '/student/services', icon: QueueListIcon, title: 'Services & FAQs', copy: 'Guidance and campus support' },
+              { to: '/student/profile', icon: DocumentTextIcon, title: 'Profile', copy: 'Keep your details current' },
+            ].map(({ to, icon: Icon, title, copy }) => (
+              <Link key={to} to={to} className="group card card-hover flex items-start gap-3 p-4">
+                <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg border border-white/[0.06] bg-white/[0.03] text-mist-400 transition-colors group-hover:text-primary-500">
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium text-mist-100">{title}</span>
+                  <span className="mt-0.5 block text-[11px] text-mist-500">{copy}</span>
+                </span>
+              </Link>
+            ))}
+          </section>
+        </>
+      )}
     </div>
   )
 }

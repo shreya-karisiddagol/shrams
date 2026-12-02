@@ -7,6 +7,7 @@ import SearchBar from '../../components/common/SearchBar'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
 import Pagination from '../../components/common/Pagination'
+import PageHeader from '../../components/common/PageHeader'
 import {
   ArrowsRightLeftIcon, ArrowRightOnRectangleIcon,
   TruckIcon, CheckIcon, XMarkIcon, EyeIcon
@@ -118,13 +119,12 @@ export default function WardenRequestsPage() {
   })
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Student Requests</h1>
-          <p className="text-gray-500 text-sm">Review student room changes, vacating, and transfer requests</p>
-        </div>
-      </div>
+    <div className="space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Residency"
+        title="Student requests"
+        subtitle="Review room changes, vacating and transfer requests."
+      />
 
       {/* Tabs */}
       <div className="flex border-b border-gray-200 gap-2">

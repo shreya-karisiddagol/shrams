@@ -7,6 +7,7 @@ import Modal from '../../components/common/Modal'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
 import Pagination from '../../components/common/Pagination'
+import PageHeader from '../../components/common/PageHeader'
 import { WrenchScrewdriverIcon, PlusIcon, PhotoIcon, StarIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolid } from '@heroicons/react/24/solid'
 import { format } from 'date-fns'
@@ -65,16 +66,17 @@ export default function ComplaintsPage() {
   const priorityColors = { low: 'text-gray-500', medium: 'text-blue-600', high: 'text-orange-600', critical: 'text-red-600' }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">My Complaints</h1>
-          <p className="text-gray-500 text-sm">Track your maintenance requests</p>
-        </div>
-        <Link to="/student/complaints/new" className="btn-primary flex items-center gap-2">
-          <PlusIcon className="w-4 h-4" /> New Complaint
-        </Link>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Service desk"
+        title="My complaints"
+        subtitle="Track maintenance requests and resolution progress."
+        actions={
+          <Link to="/student/complaints/new" className="btn-primary">
+            <PlusIcon className="h-4 w-4" /> New complaint
+          </Link>
+        }
+      />
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3">

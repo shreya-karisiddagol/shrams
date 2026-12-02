@@ -3,6 +3,7 @@ import { wardenService } from '../../services/api'
 import toast from 'react-hot-toast'
 import EmptyState from '../../components/common/EmptyState'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
+import PageHeader from '../../components/common/PageHeader'
 import { MegaphoneIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
 
@@ -60,11 +61,12 @@ export default function WardenAnnouncementsPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Announcements</h1>
-        <p className="text-gray-500 text-sm">Publish notices and announcements to students</p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Campus notices"
+        title="Announcements"
+        subtitle="Publish notices and announcements to students."
+      />
 
       {/* Create Form */}
       <div className="card">

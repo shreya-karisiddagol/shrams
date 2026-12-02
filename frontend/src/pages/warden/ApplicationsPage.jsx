@@ -7,6 +7,7 @@ import SearchBar from '../../components/common/SearchBar'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
 import Pagination from '../../components/common/Pagination'
+import PageHeader from '../../components/common/PageHeader'
 import { DocumentTextIcon, EyeIcon, CheckIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
 
@@ -52,11 +53,13 @@ export default function WardenApplicationsPage() {
   }
 
   return (
-    <div className="p-6 space-y-5 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Hostel Applications</h1>
-        <p className="text-gray-500 text-sm">Review and process student applications</p>
-      </div>
+    <div className="space-y-5 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Admissions"
+        title="Hostel applications"
+        subtitle="Review and process student applications."
+        actions={<span className="font-mono text-xs text-mist-500">{total} total</span>}
+      />
 
       <div className="flex flex-wrap gap-3 items-center">
         <SearchBar value={search} onChange={setSearch} placeholder="Search by name or USN..." className="w-64" />

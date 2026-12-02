@@ -48,6 +48,7 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import SuperAdminDashboard from './pages/superadmin/SuperAdminDashboard'
 
 import LoadingSpinner from './components/common/LoadingSpinner'
+import CelestialBackground from './components/common/CelestialBackground'
 
 // Protected Route wrapper
 function ProtectedRoute({ children, allowedRoles }) {
@@ -162,11 +163,15 @@ function AppRoutes() {
 
       {/* 404 */}
       <Route path="*" element={
-        <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <div className="text-center">
-            <p className="text-7xl font-bold text-gray-200">404</p>
-            <p className="text-xl font-semibold text-gray-700 mt-4">Page not found</p>
-            <a href="/" className="mt-4 inline-block text-primary-600 hover:text-primary-700 font-medium">Go Home</a>
+        <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-6">
+          <div className="pointer-events-none absolute inset-0 surface-grid opacity-[0.4]" />
+          <div className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-500/[0.08] blur-3xl" />
+          <div className="relative text-center animate-fade-up">
+            <p className="celestial-serif text-[120px] font-medium leading-none tracking-tight text-primary-500/[0.16]">404</p>
+            <p className="eyebrow">Signal lost</p>
+            <p className="mt-3 font-display text-2xl font-semibold text-mist-50">This route does not exist</p>
+            <p className="mt-2 text-sm text-mist-400">The page may have moved or you may not have access.</p>
+            <a href="/" className="btn-primary mt-7">Return to dashboard</a>
           </div>
         </div>
       } />
@@ -178,7 +183,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <CelestialBackground />
+        <div className="relative z-10">
+          <AppRoutes />
+        </div>
       </AuthProvider>
     </BrowserRouter>
   )

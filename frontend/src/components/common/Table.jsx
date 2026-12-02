@@ -18,7 +18,7 @@ const Table = ({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <LoadingSpinner size="lg" text="Loading..." />
+        <LoadingSpinner size="lg" text="Loading records" />
       </div>
     )
   }
@@ -36,22 +36,22 @@ const Table = ({
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left">
+        <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-gray-100">
+            <tr className="border-b border-white/[0.07]">
               {headers.map((h, i) => (
                 <th
                   key={i}
-                  className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap"
+                  className="whitespace-nowrap px-4 py-3 text-[10px] font-semibold uppercase text-mist-500"
                 >
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
+          <tbody className="divide-y divide-white/[0.045]">
             {rows.map((row, i) => (
-              <tr key={i} className="hover:bg-gray-50 transition-colors">
+              <tr key={i} className="transition-colors hover:bg-white/[0.025]">
                 {row}
               </tr>
             ))}
@@ -60,7 +60,7 @@ const Table = ({
       </div>
       {totalPages > 1 && (
         <Pagination
-          currentPage={currentPage}
+          page={currentPage}
           totalPages={totalPages}
           onPageChange={onPageChange}
           totalItems={totalItems}

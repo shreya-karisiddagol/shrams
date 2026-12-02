@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { wardenService } from '../../services/api'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
+import PageHeader from '../../components/common/PageHeader'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, LineChart, Line
@@ -8,7 +9,7 @@ import {
 import { ChartBarIcon } from '@heroicons/react/24/outline'
 
 const TABS = ['Occupancy', 'Allocations', 'Maintenance']
-const PIE_COLORS = ['#10b981','#f59e0b','#ef4444','#6366f1','#8b5cf6','#ec4899']
+const PIE_COLORS = ['#f6ce86','#69ddf6','#ffb179','#a99bff','#ff8f8f','#8feaff']
 
 export default function ReportsPage() {
   const [tab, setTab] = useState(0)
@@ -33,11 +34,12 @@ export default function ReportsPage() {
   if (loading) return <LoadingSpinner text="Loading reports..." />
 
   return (
-    <div className="p-6 space-y-5 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Reports & Analytics</h1>
-        <p className="text-gray-500 text-sm">Hostel performance and statistics</p>
-      </div>
+    <div className="space-y-5 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Operations"
+        title="Reports & analytics"
+        subtitle="Hostel performance, occupancy and maintenance statistics."
+      />
 
       <div className="flex border-b border-gray-200">
         {TABS.map((t, i) => (
@@ -51,7 +53,7 @@ export default function ReportsPage() {
       {/* Occupancy Report */}
       {tab === 0 && data.occupancy && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {[
               { label: 'Total Beds', value: data.occupancy.total_beds },
               { label: 'Occupied', value: data.occupancy.occupied_beds },
@@ -69,12 +71,12 @@ export default function ReportsPage() {
               <h3 className="font-semibold text-gray-900 mb-4">Block-wise Occupancy</h3>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={data.occupancy.by_block || []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="block_name" tick={{ fontSize: 11 }} tickFormatter={v => `Blk ${v}`} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="occupied_beds" name="Occupied" fill="#ef4444" radius={[4,4,0,0]} />
-                  <Bar dataKey="available_beds" name="Available" fill="#10b981" radius={[4,4,0,0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="block_name" tick={{ fontSize: 11, fill: '#8b948f' }} tickFormatter={v => `Blk ${v}`} />
+                  <YAxis tick={{ fontSize: 11, fill: '#8b948f' }} />
+                  <Tooltip contentStyle={{ background: '#0e1324', border: '1px solid rgba(246,206,134,0.18)', borderRadius: 12, color: '#fffaf0' }} labelStyle={{ color: '#c8bcab' }} />
+                  <Bar dataKey="occupied_beds" name="Occupied" fill="#f6ce86" radius={[4,4,0,0]} />
+                  <Bar dataKey="available_beds" name="Available" fill="#69ddf6" radius={[4,4,0,0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -85,7 +87,7 @@ export default function ReportsPage() {
                   <Pie data={data.occupancy.by_room_type || []} dataKey="count" nameKey="room_type" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent*100).toFixed(0)}%`}>
                     {(data.occupancy.by_room_type || []).map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip contentStyle={{ background: '#0e1324', border: '1px solid rgba(246,206,134,0.18)', borderRadius: 12, color: '#fffaf0' }} labelStyle={{ color: '#c8bcab' }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -95,11 +97,11 @@ export default function ReportsPage() {
               <h3 className="font-semibold text-gray-900 mb-4">Monthly Occupancy Trend</h3>
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={data.occupancy.monthly_trend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="occupancy_rate" name="Occupancy %" stroke="#10b981" strokeWidth={2} dot={{ r: 4 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#8b948f' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#8b948f' }} />
+                  <Tooltip contentStyle={{ background: '#0e1324', border: '1px solid rgba(246,206,134,0.18)', borderRadius: 12, color: '#fffaf0' }} labelStyle={{ color: '#c8bcab' }} />
+                  <Line type="monotone" dataKey="occupancy_rate" name="Occupancy %" stroke="#f6ce86" strokeWidth={2} dot={{ r: 4, fill: '#f6ce86' }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -127,11 +129,11 @@ export default function ReportsPage() {
             {data.allocations.monthly_trend?.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={data.allocations.monthly_trend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="allocations" name="New Allocations" fill="#6366f1" radius={[4,4,0,0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#8b948f' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#8b948f' }} />
+                  <Tooltip contentStyle={{ background: '#0e1324', border: '1px solid rgba(246,206,134,0.18)', borderRadius: 12, color: '#fffaf0' }} labelStyle={{ color: '#c8bcab' }} />
+                  <Bar dataKey="allocations" name="New Allocations" fill="#a99bff" radius={[4,4,0,0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <p className="text-gray-400 text-sm text-center py-8">No trend data available</p>}
@@ -160,11 +162,11 @@ export default function ReportsPage() {
               <h3 className="font-semibold text-gray-900 mb-4">By Category</h3>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={data.maintenance.by_category || []} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis type="number" tick={{ fontSize: 11 }} />
-                  <YAxis dataKey="category" type="category" tick={{ fontSize: 11 }} width={80} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#f59e0b" radius={[0,4,4,0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: '#8b948f' }} />
+                  <YAxis dataKey="category" type="category" tick={{ fontSize: 11, fill: '#8b948f' }} width={80} />
+                  <Tooltip contentStyle={{ background: '#0e1324', border: '1px solid rgba(246,206,134,0.18)', borderRadius: 12, color: '#fffaf0' }} labelStyle={{ color: '#c8bcab' }} />
+                  <Bar dataKey="count" fill="#f6ce86" radius={[0,4,4,0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -173,10 +175,10 @@ export default function ReportsPage() {
               <ResponsiveContainer width="100%" height={220}>
                 <PieChart>
                   <Pie data={data.maintenance.by_priority || []} dataKey="count" nameKey="priority" cx="50%" cy="50%" outerRadius={80} label>
-                    {(data.maintenance.by_priority || []).map((_, i) => <Cell key={i} fill={['#6b7280','#6366f1','#f59e0b','#ef4444'][i % 4]} />)}
+                    {(data.maintenance.by_priority || []).map((_, i) => <Cell key={i} fill={['#8b95aa','#69ddf6','#f6ce86','#ff8f8f'][i % 4]} />)}
                   </Pie>
-                  <Legend />
-                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12, color: '#aab2ac' }} />
+                  <Tooltip contentStyle={{ background: '#0e1324', border: '1px solid rgba(246,206,134,0.18)', borderRadius: 12, color: '#fffaf0' }} labelStyle={{ color: '#c8bcab' }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>

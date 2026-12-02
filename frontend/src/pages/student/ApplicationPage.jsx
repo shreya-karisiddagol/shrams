@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { studentService } from '../../services/api'
 import toast from 'react-hot-toast'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
+import PageHeader from '../../components/common/PageHeader'
 import { BuildingOfficeIcon, CheckCircleIcon, UsersIcon, SparklesIcon } from '@heroicons/react/24/outline'
 
 const STEPS = ['Choose Hostel', 'Preferences', 'Academic Info', 'Review & Submit']
 const ROOM_TYPES = [
-  { value: 'single', label: 'Single', desc: '1 bed per room', icon: '🛏️' },
-  { value: 'double', label: 'Double', desc: '2 beds per room', icon: '🛏️🛏️' },
-  { value: 'triple', label: 'Triple', desc: '3 beds per room', icon: '🛏️🛏️🛏️' },
+  { value: 'single', label: 'Single', desc: '1 bed per room', icon: '01' },
+  { value: 'double', label: 'Double', desc: '2 beds per room', icon: '02' },
+  { value: 'triple', label: 'Triple', desc: '3 beds per room', icon: '03' },
 ]
 
 export default function ApplicationPage() {
@@ -62,11 +63,12 @@ export default function ApplicationPage() {
   if (loading) return <LoadingSpinner text="Loading hostels..." />
 
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Apply for Hostel</h1>
-        <p className="text-gray-500 text-sm">Fill in your preferences and submit your application</p>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Admissions"
+        title="Apply for hostel"
+        subtitle="Choose your residence, set preferences and submit your application."
+      />
 
       {/* Progress */}
       <div className="flex items-center gap-0">
@@ -148,7 +150,7 @@ export default function ApplicationPage() {
                         form.preferred_room_type === rt.value ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
                       }`}
                     >
-                      <div className="text-2xl mb-1">{rt.icon}</div>
+                      <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.03] font-mono text-xs font-semibold text-primary-500">{rt.icon}</div>
                       <p className="font-semibold text-sm text-gray-900">{rt.label}</p>
                       <p className="text-xs text-gray-500 mt-0.5">{rt.desc}</p>
                     </div>

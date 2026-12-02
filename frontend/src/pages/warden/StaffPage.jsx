@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { wardenService } from '../../services/api'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
+import PageHeader from '../../components/common/PageHeader'
 import { UserGroupIcon } from '@heroicons/react/24/outline'
 
 export default function StaffPage() {
@@ -17,11 +18,12 @@ export default function StaffPage() {
   if (loading) return <LoadingSpinner text="Loading staff..." />
 
   return (
-    <div className="p-6 space-y-5 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Maintenance Staff</h1>
-        <p className="text-gray-500 text-sm">{staff.length} staff members</p>
-      </div>
+    <div className="space-y-5 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Workforce"
+        title="Maintenance staff"
+        subtitle={`${staff.length} staff members managing campus service requests.`}
+      />
 
       {staff.length === 0 ? (
         <EmptyState icon={UserGroupIcon} title="No Staff Found" description="No maintenance staff has been added yet." />

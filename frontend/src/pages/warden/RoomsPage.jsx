@@ -3,6 +3,7 @@ import { wardenService } from '../../services/api'
 import Badge from '../../components/common/Badge'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
+import PageHeader from '../../components/common/PageHeader'
 import { BuildingOfficeIcon, MapIcon } from '@heroicons/react/24/outline'
 
 export default function RoomsPage() {
@@ -41,11 +42,12 @@ export default function RoomsPage() {
   if (loading) return <LoadingSpinner text="Loading rooms..." />
 
   return (
-    <div className="p-6 space-y-5 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Rooms & Beds</h1>
-        <p className="text-gray-500 text-sm">View and monitor hostel room occupancy</p>
-      </div>
+    <div className="space-y-5 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Inventory"
+        title="Rooms & beds"
+        subtitle="View and monitor hostel room occupancy across all blocks."
+      />
 
       {/* Tabs */}
       <div className="flex border-b border-gray-200">

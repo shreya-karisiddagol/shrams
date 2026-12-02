@@ -6,6 +6,7 @@ import Badge from '../../components/common/Badge'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
 import Pagination from '../../components/common/Pagination'
+import PageHeader from '../../components/common/PageHeader'
 import { UsersIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
 
@@ -43,11 +44,12 @@ export default function StudentsPage() {
   const DEPTS = ['Computer Science','Information Science','Electronics','Mechanical','Civil','Electrical','Chemical','Biotechnology']
 
   return (
-    <div className="p-6 space-y-5 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Students Directory</h1>
-        <p className="text-gray-500 text-sm">{total} registered students</p>
-      </div>
+    <div className="space-y-5 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Residents"
+        title="Students directory"
+        subtitle={`${total} registered students across all departments.`}
+      />
 
       <div className="flex flex-wrap gap-3">
         <SearchBar value={search} onChange={v => { setSearch(v); setPage(1) }} placeholder="Search by name, USN or email..." className="w-72" />

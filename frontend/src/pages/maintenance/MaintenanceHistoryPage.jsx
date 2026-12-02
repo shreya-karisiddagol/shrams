@@ -4,6 +4,7 @@ import { staffService } from '../../services/api'
 import Badge from '../../components/common/Badge'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
+import PageHeader from '../../components/common/PageHeader'
 import {
   CheckCircleIcon, ClockIcon, ArrowTopRightOnSquareIcon,
   StarIcon, MapPinIcon
@@ -37,11 +38,12 @@ export default function MaintenanceHistoryPage() {
   }, [page])
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Task History</h1>
-        <p className="text-gray-500 text-sm">Archive of completed and resolved maintenance tasks</p>
-      </div>
+    <div className="space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Archive"
+        title="Task history"
+        subtitle="Completed and resolved maintenance tasks."
+      />
 
       {loading ? (
         <LoadingSpinner text="Loading completed tasks..." />

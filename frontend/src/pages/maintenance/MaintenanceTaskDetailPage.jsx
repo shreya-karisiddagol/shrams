@@ -107,7 +107,7 @@ export default function MaintenanceTaskDetailPage() {
   const hasEvidence = Boolean(task.repair_evidence_images?.length)
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 animate-fade-in">
+    <div className="mx-auto max-w-4xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
       {/* Top back & actions */}
       <div className="flex items-center justify-between gap-4">
         <button

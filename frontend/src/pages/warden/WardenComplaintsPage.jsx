@@ -7,6 +7,7 @@ import SearchBar from '../../components/common/SearchBar'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
 import Pagination from '../../components/common/Pagination'
+import PageHeader from '../../components/common/PageHeader'
 import { WrenchScrewdriverIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
 
@@ -59,11 +60,13 @@ export default function WardenComplaintsPage() {
   const priorityBorderMap = { low: 'border-l-gray-400', medium: 'border-l-blue-400', high: 'border-l-orange-400', critical: 'border-l-red-500' }
 
   return (
-    <div className="p-6 space-y-5 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Maintenance Complaints</h1>
-        <p className="text-gray-500 text-sm">Review and assign maintenance complaints</p>
-      </div>
+    <div className="space-y-5 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Service desk"
+        title="Maintenance complaints"
+        subtitle="Review, prioritise and assign maintenance complaints."
+        actions={<span className="font-mono text-xs text-mist-500">{total} open</span>}
+      />
 
       <div className="flex flex-wrap gap-3">
         <SearchBar value={search} onChange={v => { setSearch(v); setPage(1) }} placeholder="Search complaints..." className="w-64" />

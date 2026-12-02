@@ -5,7 +5,8 @@ import Badge from '../../components/common/Badge'
 import Modal from '../../components/common/Modal'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
-import { BuildingOfficeIcon, ArrowsRightLeftIcon, ArrowRightOnRectangleIcon, TruckIcon } from '@heroicons/react/24/outline'
+import PageHeader from '../../components/common/PageHeader'
+import { BuildingOfficeIcon, ArrowsRightLeftIcon, ArrowRightOnRectangleIcon, TruckIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
 
 export default function AllocationPage() {
@@ -71,11 +72,12 @@ export default function AllocationPage() {
   if (loading) return <LoadingSpinner text="Loading allocation..." />
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Room Allocation</h1>
-        <p className="text-gray-500 text-sm">View your assigned room and manage requests</p>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Residency"
+        title="Room allocation"
+        subtitle="Your assigned residence, amenities and accommodation requests."
+      />
 
       {!allocation ? (
         <EmptyState
@@ -86,67 +88,87 @@ export default function AllocationPage() {
       ) : (
         <>
           {/* Allocation Card */}
-          <div className="bg-gradient-to-br from-primary-600 to-primary-800 rounded-2xl p-6 text-white">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <BuildingOfficeIcon className="w-6 h-6" />
-                <h2 className="font-semibold text-lg">Your Room</h2>
+          <div className="celestial-panel">
+            <div className="pointer-events-none absolute inset-0 surface-grid opacity-30" />
+            <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-primary-500/[0.16] blur-[90px]" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/3 h-44 w-64 rounded-full bg-warden-500/[0.08] blur-[90px]" />
+            <div className="relative p-6 sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="chip"><BuildingOfficeIcon className="h-3.5 w-3.5 text-primary-500" /> Assigned residence</span>
+                <Badge status={allocation.status} />
               </div>
-              <Badge status={allocation.status} />
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {[
-                ['Hostel', allocation.hostel_name],
-                ['Block', `Block ${allocation.block_name}`],
-                ['Floor', `Floor ${allocation.floor}`],
-                ['Room No.', allocation.room_number],
-                ['Bed No.', allocation.bed_number],
-                ['Room Type', allocation.room_type],
-              ].map(([k, v]) => (
-                <div key={k} className="bg-white/15 rounded-xl p-3">
-                  <p className="text-white/60 text-xs font-medium">{k}</p>
-                  <p className="text-white font-bold capitalize">{v || '—'}</p>
+
+              <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mist-500">Room</p>
+                  <p className="celestial-serif text-6xl font-medium leading-none tracking-tight text-mist-50">{allocation.room_number}</p>
                 </div>
-              ))}
+                <div className="pb-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mist-500">Bed</p>
+                  <p className="numeric text-lg text-primary-500">{allocation.bed_number || '—'}</p>
+                </div>
+                <div className="pb-1">
+                  <p className="flex items-center gap-1 text-[11px] text-mist-400"><MapPinIcon className="h-3.5 w-3.5" /> {allocation.hostel_name}</p>
+                </div>
+              </div>
+
+              <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-6">
+                {[
+                  ['Hostel', allocation.hostel_name],
+                  ['Block', allocation.block_name],
+                  ['Floor', allocation.floor],
+                  ['Room', allocation.room_number],
+                  ['Bed', allocation.bed_number],
+                  ['Type', allocation.room_type],
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">{k}</p>
+                    <p className="mt-1 truncate text-sm font-medium capitalize text-mist-100">{v || '—'}</p>
+                  </div>
+                ))}
+              </div>
+              {allocation.check_in_date && (
+                <p className="mt-4 text-[11px] text-mist-500">Checked in · {format(new Date(allocation.check_in_date), 'dd MMMM yyyy')}</p>
+              )}
             </div>
-            {allocation.check_in_date && (
-              <p className="text-white/70 text-xs mt-4">Check-in: {format(new Date(allocation.check_in_date), 'dd MMMM yyyy')}</p>
-            )}
           </div>
 
           {/* Amenities */}
           {allocation.amenities?.length > 0 && (
             <div className="card">
-              <h3 className="font-semibold text-gray-900 mb-3">Room Amenities</h3>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h3 className="celestial-serif text-2xl font-medium text-mist-50">Room amenities</h3>
+                <span className="eyebrow">Included</span>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {allocation.amenities.map(a => (
-                  <span key={a} className="bg-green-50 text-green-700 border border-green-200 text-sm px-3 py-1 rounded-full">{a}</span>
+                  <span key={a} className="chip"><span className="h-1.5 w-1.5 rounded-full bg-primary-500 shadow-[0_0_8px_rgba(246,206,134,0.8)]" />{a}</span>
                 ))}
               </div>
             </div>
           )}
 
           {/* Action Buttons */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <button onClick={() => setModal('room-change')} className="card flex items-center gap-3 hover:shadow-md transition-shadow cursor-pointer text-left">
-              <div className="p-2 bg-blue-100 rounded-lg"><ArrowsRightLeftIcon className="w-5 h-5 text-blue-600" /></div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <button type="button" onClick={() => setModal('room-change')} className="celestial-panel group flex cursor-pointer items-center gap-3 p-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-primary-500/30">
+              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl border border-primary-500/15 bg-primary-500/[0.08] text-primary-500"><ArrowsRightLeftIcon className="h-5 w-5" /></div>
               <div>
-                <p className="font-semibold text-gray-900 text-sm">Request Room Change</p>
-                <p className="text-xs text-gray-500">Move to a different room</p>
+                <p className="text-sm font-semibold text-mist-100">Request room change</p>
+                <p className="text-xs text-mist-500">Move to a different room</p>
               </div>
             </button>
-            <button onClick={() => setModal('vacate')} className="card flex items-center gap-3 hover:shadow-md transition-shadow cursor-pointer text-left">
-              <div className="p-2 bg-red-100 rounded-lg"><ArrowRightOnRectangleIcon className="w-5 h-5 text-red-600" /></div>
+            <button type="button" onClick={() => setModal('vacate')} className="celestial-panel group flex cursor-pointer items-center gap-3 p-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-red-500/25">
+              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-200"><ArrowRightOnRectangleIcon className="h-5 w-5" /></div>
               <div>
-                <p className="font-semibold text-gray-900 text-sm">Request Vacating</p>
-                <p className="text-xs text-gray-500">Leave the hostel</p>
+                <p className="text-sm font-semibold text-mist-100">Request vacating</p>
+                <p className="text-xs text-mist-500">Leave the hostel</p>
               </div>
             </button>
-            <button onClick={() => setModal('transfer')} className="card flex items-center gap-3 hover:shadow-md transition-shadow cursor-pointer text-left">
-              <div className="p-2 bg-purple-100 rounded-lg"><TruckIcon className="w-5 h-5 text-purple-600" /></div>
+            <button type="button" onClick={() => setModal('transfer')} className="celestial-panel group flex cursor-pointer items-center gap-3 p-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-warden-500/25">
+              <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl border border-warden-500/25 bg-warden-500/[0.08] text-warden-600"><TruckIcon className="h-5 w-5" /></div>
               <div>
-                <p className="font-semibold text-gray-900 text-sm">Request Transfer</p>
-                <p className="text-xs text-gray-500">Move to a different hostel</p>
+                <p className="text-sm font-semibold text-mist-100">Request transfer</p>
+                <p className="text-xs text-mist-500">Move to a different hostel</p>
               </div>
             </button>
           </div>
@@ -179,8 +201,9 @@ export default function AllocationPage() {
       {/* Vacating Modal */}
       <Modal isOpen={modal === 'vacate'} onClose={closeModal} title="Request Vacating">
         <div className="space-y-4">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800">
-            ⚠️ Once approved, your room will be released. This action cannot be undone.
+          <div className="flex gap-3 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3.5 text-sm leading-relaxed text-red-200">
+            <span className="mt-0.5 text-red-300">⚠</span>
+            <span>Once approved, your room will be released. This action cannot be undone.</span>
           </div>
           <div>
             <label className="label">Expected Vacating Date *</label>

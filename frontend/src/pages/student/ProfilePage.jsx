@@ -3,6 +3,7 @@ import { studentService } from '../../services/api'
 import { useAuth } from '../../hooks/useAuth'
 import toast from 'react-hot-toast'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
+import PageHeader from '../../components/common/PageHeader'
 import { CameraIcon, KeyIcon, UserIcon, AcademicCapIcon, PhoneIcon } from '@heroicons/react/24/outline'
 
 const DEPARTMENTS = ['Computer Science', 'Information Science', 'Electronics', 'Mechanical', 'Civil', 'Electrical', 'Chemical', 'Biotechnology', 'Mathematics', 'Physics', 'Other']
@@ -67,30 +68,29 @@ export default function ProfilePage() {
   ]
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 animate-fade-in">
-      <div className="flex items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
-          <p className="text-gray-500 text-sm">Manage your personal information</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Resident identity"
+        title="My profile"
+        subtitle="Manage your personal, academic and guardian information."
+      />
 
       {/* Avatar card */}
       <div className="card flex items-center gap-5">
         <div className="relative">
-          <div className="w-20 h-20 bg-primary-100 rounded-full flex items-center justify-center text-primary-600 text-3xl font-bold">
+          <div className="grid h-20 w-20 place-items-center rounded-2xl border border-primary-500/20 bg-primary-500/10 font-display text-3xl font-semibold text-primary-500">
             {profile?.full_name?.[0]?.toUpperCase() || 'S'}
           </div>
-          <button className="absolute bottom-0 right-0 w-7 h-7 bg-primary-600 rounded-full flex items-center justify-center hover:bg-primary-700 transition-colors">
-            <CameraIcon className="w-3.5 h-3.5 text-white" />
+          <button className="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-xl border border-ink-950/60 bg-primary-600 text-ink-950 transition-colors hover:bg-primary-500">
+            <CameraIcon className="h-3.5 w-3.5" />
           </button>
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">{profile?.full_name}</h2>
-          <p className="text-gray-500 text-sm">{profile?.email}</p>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded-full font-medium">{profile?.usn}</span>
-            <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{profile?.department}</span>
+          <h2 className="font-display text-lg font-semibold text-mist-50">{profile?.full_name}</h2>
+          <p className="mt-0.5 text-sm text-mist-400">{profile?.email}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-primary-500/20 bg-primary-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-primary-500">{profile?.usn}</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] text-mist-400">{profile?.department}</span>
           </div>
         </div>
       </div>

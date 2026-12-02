@@ -3,6 +3,7 @@ import { studentService } from '../../services/api'
 import Badge from '../../components/common/Badge'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
+import PageHeader from '../../components/common/PageHeader'
 import { DocumentTextIcon, ClockIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
 
@@ -52,11 +53,12 @@ export default function ApplicationStatusPage() {
   if (loading) return <LoadingSpinner text="Loading applications..." />
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Application Status</h1>
-        <p className="text-gray-500 text-sm">Track your hostel application</p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Admissions"
+        title="Application status"
+        subtitle="Track your hostel application through every stage."
+      />
 
       {applications.length === 0 ? (
         <EmptyState

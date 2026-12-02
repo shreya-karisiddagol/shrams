@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { studentService } from '../../services/api'
+import PageHeader from '../../components/common/PageHeader'
 import { ChevronDownIcon, ChevronUpIcon, StarIcon } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolid } from '@heroicons/react/24/solid'
 
@@ -82,11 +83,12 @@ export default function ServicesPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-8 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Student Services</h1>
-        <p className="text-gray-500 text-sm">Rules, facilities, FAQs and feedback</p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-8 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Campus support"
+        title="Student services"
+        subtitle="Hostel rules, facilities, frequently asked questions and feedback."
+      />
 
       {/* Facilities */}
       <section>

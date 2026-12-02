@@ -6,6 +6,7 @@ import Badge from '../../components/common/Badge'
 import Modal from '../../components/common/Modal'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import EmptyState from '../../components/common/EmptyState'
+import PageHeader from '../../components/common/PageHeader'
 import {
   WrenchScrewdriverIcon, CheckIcon, PauseCircleIcon,
   PlayIcon, EyeIcon, ChatBubbleLeftEllipsisIcon
@@ -83,11 +84,12 @@ export default function MaintenanceTasksPage() {
   }
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">My Assigned Tasks</h1>
-        <p className="text-gray-500 text-sm">Complaints assigned to you by the hostel warden</p>
-      </div>
+    <div className="space-y-6 p-5 sm:p-6 lg:p-8 animate-fade-in">
+      <PageHeader
+        eyebrow="Service queue"
+        title="My assigned tasks"
+        subtitle="Complaints assigned to you by the hostel warden."
+      />
 
       {/* Filter Row */}
       <div className="flex flex-wrap gap-3 items-center">
